@@ -189,11 +189,17 @@ export async function checkAndNotifyDelayedQueries(
 
     // Verify live DB state before dispatching to prevent cross-device/tab duplicate alerts
     try {
-      const { data: latestDbRow } = await supabase
+      const { data: latestDbRow, error: fetchErr } = await supabase
         .from('queries')
         .select('query_id, manager_done, delay_notified, status, completed_at, completed_at_ms')
         .eq('query_id', (query.queryId || '').trim().toUpperCase())
         .maybeSingle();
+
+      // If the query was permanently deleted in DB, abort immediately and purge local cache
+      if (!fetchErr && !latestDbRow) {
+        resetDelayNotifiedLocally(query.queryId);
+        continue;
+      }
 
       if (latestDbRow) {
         const dbStatus = (latestDbRow.status || '').trim().toLowerCase();
@@ -287,11 +293,17 @@ export async function checkAndNotifyUrgentReminders(
       // This prevents idle/background tabs with stale cache from spamming alerts
       // if manager & sender already completed this urgent query elsewhere.
       try {
-        const { data: latestDbRow } = await supabase
+        const { data: latestDbRow, error: fetchErr } = await supabase
           .from('queries')
           .select('query_id, manager_done, manager_remark, manager_remark_title, remarks_log, account_manager_done, status, completed_at, completed_at_ms, last_urgent_reminder_at_ms, is_urgent')
           .eq('query_id', normId)
           .maybeSingle();
+
+        // If the query was permanently deleted in DB, halt reminders and purge local cache
+        if (!fetchErr && !latestDbRow) {
+          unmarkUrgentQueryFinished(normId);
+          continue;
+        }
 
         if (latestDbRow) {
           const dbMgrDone = Boolean(latestDbRow.manager_done);

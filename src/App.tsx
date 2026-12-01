@@ -28,6 +28,8 @@ import {
   AppointmentRow,
   ensureUsersSeededInDb,
   clearLocalCompletionMeta,
+  deleteQueryInDb,
+  invalidateQueryAttachmentsCache,
   fetchQueriesFromDb,
   fetchAppointmentsFromDb,
   fetchUsersFromDb,
@@ -47,6 +49,7 @@ import {
   PRESENCE_STORAGE_KEY,
   ActivityRow,
   PresenceRow,
+  broadcastQueryDelete,
   broadcastQueryUpdate,
   fetchRecentActivitiesFromDb,
   fetchUserPresencesFromDb,
@@ -476,6 +479,49 @@ export const App: React.FC = () => {
     }
   }, [loadQueries, loadAppointments, loadActivities, loadPresences]);
 
+  const purgeDeletedQueryLocally = useCallback((deletedId: string) => {
+    const normId = (deletedId || '').trim().toUpperCase();
+    if (!normId) return;
+
+    clearLocalCompletionMeta(normId);
+    invalidateQueryAttachmentsCache(normId);
+    invalidateQueryAttachmentsCache(deletedId);
+    resetDelayNotifiedLocally(normId);
+    resetDelayNotifiedLocally(deletedId);
+    unmarkUrgentQueryFinished(normId);
+
+    setQueries((prev) => {
+      const next = prev.filter((c) => c.queryId.trim().toUpperCase() !== normId);
+      persistQueriesCache(next);
+      return next;
+    });
+
+    setActivities((prev) => {
+      const next = prev.filter(
+        (a) => !a.targetId || a.targetId.trim().toUpperCase() !== normId
+      );
+      if (next.length !== prev.length) {
+        writeCachedActivities(next);
+      }
+      return next;
+    });
+
+    setAppointments((prev) => {
+      let changed = false;
+      const next = prev.map((a) => {
+        if (a.queryId && a.queryId.trim().toUpperCase() === normId) {
+          changed = true;
+          return { ...a, queryId: null };
+        }
+        return a;
+      });
+      if (changed) {
+        writeCachedAppointments(next);
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
   useEffect(() => {
     loadQueries();
     loadAppointments();
@@ -655,14 +701,7 @@ export const App: React.FC = () => {
           } else if (payload.eventType === 'DELETE' && payload.old) {
             const deletedId = (payload.old as { query_id?: string }).query_id;
             if (deletedId) {
-              clearLocalCompletionMeta(deletedId);
-              resetDelayNotifiedLocally(deletedId);
-              unmarkUrgentQueryFinished(deletedId);
-              setQueries((prev) => {
-                const next = prev.filter((c) => c.queryId !== deletedId);
-                persistQueriesCache(next);
-                return next;
-              });
+              purgeDeletedQueryLocally(deletedId);
             }
           }
         }
@@ -875,6 +914,11 @@ export const App: React.FC = () => {
           });
         }
       })
+      .on('broadcast', { event: 'query_deleted' }, ({ payload }) => {
+        if (payload && payload.queryId) {
+          purgeDeletedQueryLocally(String(payload.queryId));
+        }
+      })
       .subscribe();
 
     // Listen to local events for instantaneous 0ms local response
@@ -921,6 +965,17 @@ export const App: React.FC = () => {
           : data?.type === 'URGENT_QUERY_COMPLETED' && data.queryId
           ? data.queryId
           : undefined;
+      const deletedQueryId: string | undefined =
+        type === 'QUERY_DELETED' && raw.queryId
+          ? raw.queryId
+          : data?.type === 'QUERY_DELETED' && data.queryId
+          ? data.queryId
+          : undefined;
+
+      if (deletedQueryId) {
+        purgeDeletedQueryLocally(deletedQueryId);
+        return;
+      }
 
       if (type === 'activity' && data) {
         setActivities((prev) => {
@@ -1063,7 +1118,7 @@ export const App: React.FC = () => {
       }
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [loadQueries, loadAppointments, loadActivities, loadPresences]);
+  }, [loadQueries, loadAppointments, loadActivities, loadPresences, purgeDeletedQueryLocally]);
 
   // Real-time live presence heartbeat (paused when tab is hidden, relaxed to 3 minutes to reduce Disk IO)
   useEffect(() => {
@@ -1266,6 +1321,57 @@ export const App: React.FC = () => {
         targetId: data.queryId,
         targetType: 'query',
       });
+    }
+  };
+
+  const handleDeleteQuery = async (queryId: string): Promise<void> => {
+    if (!currentUser || currentUser.role !== 'admin') return;
+    const normId = (queryId || '').trim().toUpperCase();
+    if (!normId) return;
+
+    const existing =
+      queriesRef.current.find((c) => c.queryId.trim().toUpperCase() === normId) ||
+      queries.find((c) => c.queryId.trim().toUpperCase() === normId);
+
+    setSavingQueryId(normId);
+    try {
+      const { error } = await deleteQueryInDb(normId, {
+        attachments: existing?.attachments,
+        managerAttachments: existing?.managerAttachments,
+      });
+
+      if (error) {
+        setDbError(`Could not delete ${normId}: ${error}`);
+        throw new Error(error);
+      }
+
+      setDbError(null);
+      purgeDeletedQueryLocally(normId);
+
+      // Broadcast deletion to all open tabs (0ms) and other devices (Supabase Realtime)
+      const bus = getCrossTabBus();
+      if (bus) {
+        try {
+          bus.postMessage({
+            type: 'QUERY_DELETED',
+            queryId: normId,
+            data: { type: 'QUERY_DELETED', queryId: normId },
+          });
+        } catch {
+          // Ignore broadcast errors
+        }
+      }
+      broadcastQueryDelete(normId);
+
+      setSyncToast({
+        message: `✓ Query ${normId} permanently deleted`,
+        type: 'success',
+      });
+      setTimeout(() => {
+        setSyncToast(null);
+      }, 2500);
+    } finally {
+      setSavingQueryId(null);
     }
   };
 
@@ -2658,6 +2764,7 @@ export const App: React.FC = () => {
               onLoadAllQueries={() => loadQueries(true)}
               onOpenBookAppointment={handleOpenBookAppointment}
               onCreateQuery={handleCreateQuery}
+              onDeleteQuery={handleDeleteQuery}
               onUpdateQuery={handleUpdateQuery}
             />
           )}

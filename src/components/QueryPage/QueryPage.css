@@ -1499,6 +1499,134 @@
   cursor: pointer;
 }
 
+/* Admin Permanent Delete Button & Confirmation Modal */
+.btn-danger-outline {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fca5a5;
+  border-radius: 10px;
+  padding: 0.52rem 0.95rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.btn-danger-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.modal-actions--compact .btn-delete-query-trigger {
+  margin-right: auto;
+}
+
+.btn-danger-solid {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+  border-radius: 10px;
+  padding: 0.58rem 1.15rem;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.24);
+  transition: filter 0.15s ease, transform 0.12s ease;
+}
+
+.btn-danger-solid:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.btn-danger-solid:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.delete-confirm-backdrop {
+  z-index: 1200;
+}
+
+.delete-confirm-modal {
+  max-width: 460px;
+  width: 92vw;
+}
+
+.delete-confirm-header h3 {
+  color: #b91c1c;
+}
+
+.delete-confirm-id-badge {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.delete-confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.delete-confirm-warning {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  color: #991b1b;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.delete-confirm-warning p {
+  margin: 0.35rem 0 0;
+  color: #7f1d1d;
+}
+
+.delete-confirm-summary {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.delete-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: 0.83rem;
+}
+
+.delete-summary-label {
+  color: #64748b;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.delete-summary-val {
+  color: #0f172a;
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+}
+
 /* Tabbed Remarks */
 .remark-tabs-header {
   display: flex;
@@ -1782,6 +1910,10 @@
   /* Make the primary "Done" button span full width at the bottom for easy thumb tap */
   .modal-actions--compact .btn-primary {
     grid-column: 1 / -1;
+  }
+
+  .modal-actions--compact .btn-delete-query-trigger {
+    margin-right: 0;
   }
 
   .link-apt-controls {

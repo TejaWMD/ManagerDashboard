@@ -227,6 +227,16 @@ export function broadcastQueryUpdate(query: Query): void {
 }
 
 /**
+ * Broadcasts a permanent query deletion across all connected devices via Supabase WebSocket
+ * so every open session immediately removes the query and purges its local caches.
+ */
+export function broadcastQueryDelete(queryId: string): void {
+  const normalizedId = (queryId || '').trim().toUpperCase();
+  if (!normalizedId) return;
+  safeBroadcast('query_deleted', { queryId: normalizedId });
+}
+
+/**
  * Log a user action.
  * 1. Dispatches locally in 0ms (current tab).
  * 2. Broadcasts to other tabs via BroadcastChannel (0ms).

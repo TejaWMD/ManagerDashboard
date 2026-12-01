@@ -127,6 +127,7 @@ interface QueryPageProps {
       >
     >
   ) => Promise<void>;
+  onDeleteQuery?: (queryId: string) => Promise<void>;
 }
 
 type StatusFilterValue =
@@ -153,6 +154,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   onLoadAllQueries,
   onCreateQuery,
   onUpdateQuery,
+  onDeleteQuery,
 }) => {
   const senders = useMemo(
     () => AUTHORIZED_USERS.filter((u) => u.role === 'account_manager' || u.role === 'manager'),
@@ -245,6 +247,27 @@ export const QueryPage: React.FC<QueryPageProps> = ({
 
   // Active Remark Tab in Detail Modal ('manager' | 'sender')
   const [activeRemarkTab, setActiveRemarkTab] = useState<'manager' | 'sender'>('manager');
+
+  // Admin permanent delete confirmation modal state
+  const [deleteConfirmQuery, setDeleteConfirmQuery] = useState<Query | null>(null);
+  const [isDeletingQuery, setIsDeletingQuery] = useState<boolean>(false);
+  const [deleteQueryError, setDeleteQueryError] = useState<string>('');
+
+  const handleConfirmDeleteQuery = async () => {
+    if (!deleteConfirmQuery || !onDeleteQuery || currentUser.role !== 'admin') return;
+    setIsDeletingQuery(true);
+    setDeleteQueryError('');
+    try {
+      await onDeleteQuery(deleteConfirmQuery.queryId);
+      setDeleteConfirmQuery(null);
+      setViewingQuery(null);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to delete query.';
+      setDeleteQueryError(msg);
+    } finally {
+      setIsDeletingQuery(false);
+    }
+  };
 
   const handleDetailFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -783,7 +806,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   const activeViewingQuery = useMemo(() => {
     if (!viewingQuery) return null;
     const fromList = queries.find((c) => c.queryId.toUpperCase() === viewingQuery.queryId.toUpperCase());
-    if (!fromList) return viewingQuery;
+    if (!fromList) return null;
     return {
       ...viewingQuery,
       ...fromList,
@@ -2736,6 +2759,20 @@ export const QueryPage: React.FC<QueryPageProps> = ({
 
               {/* Compact Footer Action Bar (Fewer, Cleaner Buttons) */}
               <div className="modal-actions modal-actions--compact">
+                {currentUser.role === 'admin' && onDeleteQuery && (
+                  <button
+                    type="button"
+                    className="btn-danger-outline btn-delete-query-trigger"
+                    disabled={savingQueryId === activeViewingQuery.queryId || isDeletingQuery}
+                    onClick={() => {
+                      setDeleteQueryError('');
+                      setDeleteConfirmQuery(activeViewingQuery);
+                    }}
+                  >
+                    🗑️ Delete
+                  </button>
+                )}
+
                 {!isQueryDone(activeViewingQuery) &&
                   (belongsToManager(activeViewingQuery, currentUser) || currentUser.role === 'admin') &&
                   activeViewingQuery.extensionStatus !== 'PENDING' && (
@@ -3274,6 +3311,103 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                   onClick={() => handleApproveExtension(extensionReviewModalQuery)}
                 >
                   ✓ Approve
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================
+          ADMIN PERMANENT DELETE CONFIRMATION MODAL
+         ======================================================================== */}
+      {deleteConfirmQuery && currentUser.role === 'admin' && (
+        <div
+          className="modal-backdrop delete-confirm-backdrop"
+          onClick={() => {
+            if (!isDeletingQuery) {
+              setDeleteConfirmQuery(null);
+              setDeleteQueryError('');
+            }
+          }}
+        >
+          <div
+            className="modal-dialog delete-confirm-modal"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-query-modal-title"
+          >
+            <div className="modal-header delete-confirm-header">
+              <div className="modal-header-text">
+                <h3 id="delete-query-modal-title">Permanently Delete Query?</h3>
+                <span className="modal-sender-badge delete-confirm-id-badge">
+                  {deleteConfirmQuery.queryId}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                disabled={isDeletingQuery}
+                onClick={() => {
+                  setDeleteConfirmQuery(null);
+                  setDeleteQueryError('');
+                }}
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="modal-form delete-confirm-body">
+              <div className="delete-confirm-warning">
+                <strong>⚠️ This action cannot be undone.</strong>
+                <p>
+                  This query, its remarks, attachments, activity history, and KPI/Rating records
+                  will be permanently removed from the database across all users.
+                </p>
+              </div>
+
+              <div className="delete-confirm-summary">
+                <div className="delete-summary-row">
+                  <span className="delete-summary-label">Title</span>
+                  <span className="delete-summary-val">
+                    {deleteConfirmQuery.queryTitle || deleteConfirmQuery.queryText}
+                  </span>
+                </div>
+                <div className="delete-summary-row">
+                  <span className="delete-summary-label">From → To</span>
+                  <span className="delete-summary-val">
+                    {deleteConfirmQuery.accountManagerName} → {deleteConfirmQuery.managerName}
+                  </span>
+                </div>
+                <div className="delete-summary-row">
+                  <span className="delete-summary-label">Status</span>
+                  <span className="delete-summary-val">{deleteConfirmQuery.status}</span>
+                </div>
+              </div>
+
+              {deleteQueryError && <div className="form-error-text">{deleteQueryError}</div>}
+
+              <div className="modal-actions modal-actions--split">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={isDeletingQuery}
+                  onClick={() => {
+                    setDeleteConfirmQuery(null);
+                    setDeleteQueryError('');
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger-solid"
+                  disabled={isDeletingQuery}
+                  onClick={handleConfirmDeleteQuery}
+                >
+                  {isDeletingQuery ? 'Deleting...' : '🗑️ Delete Permanently'}
                 </button>
               </div>
             </div>

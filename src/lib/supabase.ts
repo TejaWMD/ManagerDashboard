@@ -2595,6 +2595,114 @@ export function writeCachedAppointments(list: Appointment[]): void {
   }
 }
 
+function extractStoragePathsFromAttachments(
+  attachments?: QueryAttachment[] | null
+): string[] {
+  if (!Array.isArray(attachments) || attachments.length === 0) return [];
+  const marker = '/storage/v1/object/public/query-attachments/';
+  const paths: string[] = [];
+  for (const att of attachments) {
+    const url = att?.url;
+    if (!url || typeof url !== 'string' || url.startsWith('data:')) continue;
+    const idx = url.indexOf(marker);
+    if (idx === -1) continue;
+    const rawPath = url.slice(idx + marker.length).split('?')[0];
+    if (rawPath) {
+      try {
+        paths.push(decodeURIComponent(rawPath));
+      } catch {
+        paths.push(rawPath);
+      }
+    }
+  }
+  return Array.from(new Set(paths));
+}
+
+export async function deleteQueryInDb(
+  queryId: string,
+  knownAttachments?: {
+    attachments?: QueryAttachment[];
+    managerAttachments?: QueryAttachment[];
+  }
+): Promise<{
+  error: string | null;
+}> {
+  const normalizedQueryId = (queryId || '').trim().toUpperCase();
+  if (!normalizedQueryId) {
+    return { error: 'Invalid query ID.' };
+  }
+
+  // 1. Collect all attachment URLs before deleting the DB row so Storage objects are cleaned up too
+  let allAttachments: QueryAttachment[] = [
+    ...(knownAttachments?.attachments || []),
+    ...(knownAttachments?.managerAttachments || []),
+  ];
+  try {
+    const dbAttachments = await fetchQueryAttachmentsFromDb(normalizedQueryId);
+    allAttachments = [
+      ...allAttachments,
+      ...dbAttachments.attachments,
+      ...dbAttachments.managerAttachments,
+    ];
+  } catch {
+    // Non-blocking: proceed with deleting the query row even if attachment fetch fails
+  }
+
+  // 2. Permanently delete the query row from Supabase (case-insensitive match as safety fallback)
+  let { data: deletedRows, error } = await supabase
+    .from('queries')
+    .delete()
+    .eq('query_id', normalizedQueryId)
+    .select('query_id');
+
+  if (!error && (!deletedRows || deletedRows.length === 0)) {
+    const fallback = await supabase
+      .from('queries')
+      .delete()
+      .ilike('query_id', normalizedQueryId)
+      .select('query_id');
+    deletedRows = fallback.data;
+    error = fallback.error;
+  }
+
+  if (error) {
+    return { error: error.message || 'Failed to delete query from database.' };
+  }
+
+  // 3. Belt-and-suspenders cleanup for linked tables (in addition to trg_cleanup_deleted_query)
+  try {
+    await Promise.allSettled([
+      supabase
+        .from('user_activities')
+        .delete()
+        .ilike('target_id', normalizedQueryId),
+      supabase
+        .from('appointments')
+        .update({ query_id: null })
+        .ilike('query_id', normalizedQueryId),
+    ]);
+  } catch {
+    // Non-blocking
+  }
+
+  // 4. Remove any uploaded files from Supabase Storage ('query-attachments' bucket)
+  const storagePaths = extractStoragePathsFromAttachments(allAttachments);
+  if (storagePaths.length > 0) {
+    try {
+      await supabase.storage.from('query-attachments').remove(storagePaths);
+    } catch {
+      // Non-blocking if bucket or file is already gone
+    }
+  }
+
+  // 5. Purge local metadata & in-memory attachment caches
+  clearLocalCompletionMeta(normalizedQueryId);
+  invalidateQueryAttachmentsCache(normalizedQueryId);
+  invalidateQueryAttachmentsCache(queryId);
+
+  return { error: null };
+}
+
 export async function fetchAppointmentsFromDb(): Promise<{
   data: Appointment[];
   tableMissing: boolean;
