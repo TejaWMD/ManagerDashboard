@@ -1,7 +1,6 @@
 -- ============================================================================
 -- ManagerDashboard (Query Portal) Migration: Add Optional Sync Columns
 -- Safe, non-destructive migration for ManagerDashboard Supabase
--- (https://mjrqamakqqsqqmuvaqpw.supabase.co)
 --
 -- IMPORTANT:
 -- - Does NOT modify existing user IDs, queries, appointments, or constraints.

@@ -18,14 +18,20 @@ import {
 } from '../types';
 import { AUTHORIZED_USERS } from '../data/users';
 
-export const SUPABASE_URL =
-  import.meta.env.VITE_SUPABASE_URL || 'https://mjrqamakqqsqqmuvaqpw.supabase.co';
+export const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL ?? '').trim();
+export const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? '').trim();
+export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
-export const SUPABASE_ANON_KEY =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qcnFhbWFrcXFzcXFtdXZhcXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjQyOTgsImV4cCI6MjEwODA0MDI5OH0.5VWlGTl87khT4JHlLLoT8IAwmceToyNZcN2EjfDohKg';
+if (!isSupabaseConfigured) {
+  console.error(
+    '[ManagerDashboard] Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY environment variables.'
+  );
+}
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+export const supabase = createClient(
+  SUPABASE_URL || 'https://unconfigured.local',
+  SUPABASE_ANON_KEY || 'unconfigured-anon-key'
+);
 
 // Immediate cleanup of legacy dummy/test cache keys that may exist in client browsers
 try {

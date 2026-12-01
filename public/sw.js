@@ -1,8 +1,7 @@
 // Service Worker for Manager Dashboard Desktop Push Notifications
 const SW_VERSION = 'v1.3.0';
-const SUPABASE_URL = 'https://mjrqamakqqsqqmuvaqpw.supabase.co';
-const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qcnFhbWFrcXFzcXFtdXZhcXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjQyOTgsImV4cCI6MjEwODA0MDI5OH0.5VWlGTl87khT4JHlLLoT8IAwmceToyNZcN2EjfDohKg';
+const SUPABASE_URL = '__VITE_SUPABASE_URL__';
+const SUPABASE_ANON_KEY = '__VITE_SUPABASE_ANON_KEY__';
 
 // Verify against live Supabase DB whether an urgent reminder notification is for an already-completed query
 async function shouldSuppressUrgentNotification(title, tag, data) {
@@ -26,7 +25,13 @@ async function shouldSuppressUrgentNotification(title, tag, data) {
       (titleStr.match(/QRY-\d+/i) && titleStr.match(/QRY-\d+/i)[0]) ||
       (tagStr.match(/qry-\d+/i) && tagStr.match(/qry-\d+/i)[0]);
 
-    if (!rawQueryId) {
+    if (
+      !rawQueryId ||
+      !SUPABASE_URL ||
+      !SUPABASE_ANON_KEY ||
+      SUPABASE_URL.startsWith('__') ||
+      SUPABASE_ANON_KEY.startsWith('__')
+    ) {
       return false;
     }
 

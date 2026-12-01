@@ -11,9 +11,8 @@ const LOCAL_STORAGE_API_KEY = 'wm_portal_trello_api_key_v1';
 const LOCAL_STORAGE_INTEGRATION_PREFIX = 'wm_portal_trello_user_';
 const LOCAL_STORAGE_DEFAULT_TOKEN = 'wm_portal_trello_default_token';
 
-export const DEFAULT_TRELLO_API_KEY = '37488d863baa1417dafd9951a2556200';
-export const DEFAULT_TRELLO_TOKEN =
-  'ATTA4ff280f13a4adab3cfd1f540cdd0b8356cd0cb64f32daa3837911da811e3b613B810A599';
+export const DEFAULT_TRELLO_API_KEY = '';
+export const DEFAULT_TRELLO_TOKEN = '';
 
 export function getTrelloApiKey(): string {
   const envKey = (import.meta.env.VITE_TRELLO_API_KEY || '').trim();

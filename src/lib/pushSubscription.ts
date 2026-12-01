@@ -1,9 +1,7 @@
 // Web Push Subscription Helper for Manager Dashboard
 import { supabase } from './supabase';
 
-export const VAPID_PUBLIC_KEY =
-  import.meta.env.VITE_VAPID_PUBLIC_KEY ||
-  'BCEB9PkPPBOooUYwvmg1UZalOVO10DVdzsdCcKAoHFyARTSRsSjFogXcLzF0KSbLv6Z4IW548ttA0vCBfmMExqI';
+export const VAPID_PUBLIC_KEY = (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
 
 export interface PushSubscriptionData {
   endpoint: string;
@@ -188,6 +186,12 @@ export async function subscribeUserToPush(
     }
 
     if (!sub) {
+      if (!VAPID_PUBLIC_KEY) {
+        return {
+          success: false,
+          error: 'Push notifications are not configured (missing VITE_VAPID_PUBLIC_KEY).',
+        };
+      }
       const applicationServerKey = urlBase64ToUint8Array(VAPID_PUBLIC_KEY).buffer as ArrayBuffer;
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,

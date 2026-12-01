@@ -9,18 +9,13 @@ const corsHeaders = {
     'authorization, x-client-info, apikey, content-type',
 };
 
-const VAPID_PUBLIC_KEY =
-  Deno.env.get('VAPID_PUBLIC_KEY') ||
-  'BCEB9PkPPBOooUYwvmg1UZalOVO10DVdzsdCcKAoHFyARTSRsSjFogXcLzF0KSbLv6Z4IW548ttA0vCBfmMExqI';
+const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY')?.trim() || '';
+const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY')?.trim() || '';
+const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT')?.trim() || '';
 
-const VAPID_PRIVATE_KEY =
-  Deno.env.get('VAPID_PRIVATE_KEY') ||
-  'EkR8nTNXZQYnYVxi2DIfcVL0tPcXS3ABeSC1ORITpCk';
-
-const VAPID_SUBJECT =
-  Deno.env.get('VAPID_SUBJECT') || 'mailto:admin1@gmail.com';
-
-webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY && VAPID_SUBJECT) {
+  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+}
 
 interface PushPayload {
   event?: string;
@@ -41,13 +36,21 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const supabaseUrl =
-      Deno.env.get('SUPABASE_URL') ||
-      'https://mjrqamakqqsqqmuvaqpw.supabase.co';
-    const supabaseServiceKey =
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ||
-      Deno.env.get('SUPABASE_ANON_KEY') ||
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qcnFhbWFrcXFzcXFtdXZhcXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI0NjQyOTgsImV4cCI6MjEwODA0MDI5OH0.5VWlGTl87khT4JHlLLoT8IAwmceToyNZcN2EjfDohKg';
+    if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY || !VAPID_SUBJECT) {
+      return new Response(
+        JSON.stringify({ error: 'VAPID secrets not configured' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim() || '';
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() || '';
+    if (!supabaseUrl || !supabaseServiceKey) {
+      return new Response(
+        JSON.stringify({ error: 'Supabase server credentials not configured' }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 

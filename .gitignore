@@ -5,3 +5,7 @@ dist-ssr
 .DS_Store
 .env
 .env.*
+!.env.example
+supabase/.env
+*.pem
+*.key
