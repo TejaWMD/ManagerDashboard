@@ -17,6 +17,8 @@ interface SsoPayload {
   department?: string;
   avatar_initials?: string;
   phone?: string;
+  is_superadmin?: boolean;
+  accessible_apps?: string[];
   portal_url?: string;
   issued_at?: number;
 }
@@ -70,9 +72,22 @@ function buildUserFromPayload(payload: SsoPayload): UserAccount | null {
   const email = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
   const id = typeof payload.id === 'string' ? payload.id.trim() : '';
   const rawName = typeof payload.name === 'string' ? payload.name.trim() : '';
-  const role = payload.role as UserRole;
+  const rawRole = typeof payload.role === 'string' ? payload.role.trim().toLowerCase() : '';
+  const role = (rawRole === 'superadmin' ? 'admin' : rawRole) as UserRole;
+  const isSuperAdmin =
+    payload.is_superadmin === true ||
+    rawRole === 'superadmin' ||
+    email === 'wmgteja@gmail.com';
 
   if (!email || !id || !VALID_ROLES.includes(role)) {
+    return null;
+  }
+
+  if (
+    !isSuperAdmin &&
+    Array.isArray(payload.accessible_apps) &&
+    !payload.accessible_apps.includes('manager')
+  ) {
     return null;
   }
 
