@@ -97,6 +97,10 @@ import {
   redirectToMainApp,
   STORAGE_KEY_SESSION,
 } from './lib/sso';
+import {
+  clearCreateQueryDraft,
+  hasOpenCreateQueryDraft,
+} from './lib/createQueryDraft';
 import { HomePage } from './components/HomePage/HomePage';
 import { QueryPage } from './components/QueryPage/QueryPage';
 import { KPIPage } from './components/KPIPage/KPIPage';
@@ -112,6 +116,28 @@ import './App.css';
 
 const OLD_DUMMY_STORAGE_KEY = 'wm_portal_queries_v1';
 const STORAGE_KEY_QUERIES = 'wm_portal_queries_v6';
+const STORAGE_KEY_ACTIVE_PAGE = 'wm_portal_active_page_v1';
+const VALID_PAGE_VIEWS: PageView[] = [
+  'home',
+  'queries',
+  'kpi',
+  'tracking',
+  'my-trello',
+  'admin-trello',
+  'ratings',
+];
+
+function readSavedActivePage(): PageView {
+  try {
+    const saved = sessionStorage.getItem(STORAGE_KEY_ACTIVE_PAGE) as PageView | null;
+    if (saved && VALID_PAGE_VIEWS.includes(saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return 'home';
+}
 
 // One-time cleanup of legacy and corrupted mock/test keys
 try {
@@ -142,13 +168,31 @@ export const App: React.FC = () => {
   const initialSsoRef = useRef<{ user: UserAccount | null; isFreshSso: boolean } | null>(null);
   if (initialSsoRef.current === null) {
     initialSsoRef.current = resolveInitialSsoSession();
+    if (initialSsoRef.current.isFreshSso) {
+      clearCreateQueryDraft();
+      try {
+        sessionStorage.removeItem(STORAGE_KEY_ACTIVE_PAGE);
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }
 
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(
     () => initialSsoRef.current?.user ?? null
   );
 
-  const [activePage, setActivePage] = useState<PageView>('home');
+  const [activePage, setActivePage] = useState<PageView>(() =>
+    initialSsoRef.current?.isFreshSso ? 'home' : readSavedActivePage()
+  );
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY_ACTIVE_PAGE, activePage);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [activePage]);
   const [tvMode, setTvMode] = useState<boolean>(false);
   const [allUsers, setAllUsers] = useState<UserAccount[]>(() => {
     const custom = getStoredCustomUsers();
@@ -243,6 +287,10 @@ export const App: React.FC = () => {
   // Periodically check if a newer version of the portal was deployed and seamlessly reload
   useEffect(() => {
     const versionTimer = window.setInterval(async () => {
+      // Do not force-reload while the user has an open Create Query modal draft
+      if (hasOpenCreateQueryDraft(currentUserRef.current?.id)) {
+        return;
+      }
       try {
         const updateResult = await checkForAppUpdate();
         if (updateResult.hasUpdate) {
@@ -1176,8 +1224,10 @@ export const App: React.FC = () => {
       });
       setUserOffline(currentUser.id);
     }
+    clearCreateQueryDraft();
     try {
       sessionStorage.removeItem(STORAGE_KEY_SESSION);
+      sessionStorage.removeItem(STORAGE_KEY_ACTIVE_PAGE);
     } catch {
       // Ignore
     }
@@ -1185,6 +1235,12 @@ export const App: React.FC = () => {
   };
 
   const handleGoToMainApp = () => {
+    clearCreateQueryDraft();
+    try {
+      sessionStorage.removeItem(STORAGE_KEY_ACTIVE_PAGE);
+    } catch {
+      // Ignore
+    }
     redirectToMainApp(false);
   };
 
@@ -2593,6 +2649,10 @@ export const App: React.FC = () => {
     setActivePage('queries');
   };
 
+  const handleConsumeFollowupAppointment = useCallback(() => {
+    setPendingFollowupAppointment(null);
+  }, []);
+
   const handleCopySql = async () => {
     try {
       await navigator.clipboard.writeText(sqlSchemaText);
@@ -2759,6 +2819,7 @@ export const App: React.FC = () => {
               savingQueryId={savingQueryId}
               appointments={appointments}
               initialFollowupAppointment={pendingFollowupAppointment}
+              onConsumeFollowupAppointment={handleConsumeFollowupAppointment}
               hasMoreQueries={hasMoreQueries}
               isAllQueriesLoaded={isAllQueriesLoaded}
               onLoadAllQueries={() => loadQueries(true)}

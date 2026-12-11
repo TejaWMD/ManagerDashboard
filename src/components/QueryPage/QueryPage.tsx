@@ -46,6 +46,11 @@ import {
   RECEIVER_RATING_FEATURE_START_MS,
 } from '../../lib/ratingUtils';
 import { redirectToMainApp } from '../../lib/sso';
+import {
+  clearCreateQueryDraft,
+  readCreateQueryDraft,
+  saveCreateQueryDraft,
+} from '../../lib/createQueryDraft';
 import wmdLogo from '../../assets/wmd-logo.jpg';
 import './QueryPage.css';
 
@@ -55,6 +60,7 @@ interface QueryPageProps {
   savingQueryId: string | null;
   appointments?: Appointment[];
   initialFollowupAppointment?: Appointment | null;
+  onConsumeFollowupAppointment?: () => void;
   onOpenBookAppointment?: (preselectedQueryId?: string | null, preselectedUserId?: string | null) => void;
   hasMoreQueries?: boolean;
   isAllQueriesLoaded?: boolean;
@@ -148,6 +154,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   savingQueryId,
   appointments = [],
   initialFollowupAppointment,
+  onConsumeFollowupAppointment,
   onOpenBookAppointment,
   hasMoreQueries = false,
   isAllQueriesLoaded = false,
@@ -188,21 +195,73 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   const [filterStatus, setFilterStatus] = useState<StatusFilterValue>('ALL');
   const [timestampOrder, setTimestampOrder] = useState<'desc' | 'asc'>('desc');
 
-  // Create modal states
-  const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
-  const [isUrgentDraft, setIsUrgentDraft] = useState<boolean>(false);
-  const [selectedManagerId, setSelectedManagerId] = useState<string>(targetManagersForCreation[0]?.id || '');
-  const [selectedCcUserIds, setSelectedCcUserIds] = useState<string[]>([]);
-  const [queryTitleInput, setQueryTitleInput] = useState<string>('');
-  const [queryInput, setQueryInput] = useState<string>('');
-  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>('');
+  // Create modal states (restored from session draft so switching tabs keeps unsaved progress)
+  const initialCreateDraft = useMemo(
+    () => readCreateQueryDraft(currentUser.id),
+    [currentUser.id]
+  );
+  const [showCreateModal, setShowCreateModal] = useState<boolean>(() =>
+    Boolean(initialCreateDraft?.isOpen)
+  );
+  const [isUrgentDraft, setIsUrgentDraft] = useState<boolean>(
+    () => initialCreateDraft?.isUrgentDraft ?? false
+  );
+  const [selectedManagerId, setSelectedManagerId] = useState<string>(() => {
+    const savedId = initialCreateDraft?.selectedManagerId;
+    if (savedId && targetManagersForCreation.some((m) => m.id === savedId)) {
+      return savedId;
+    }
+    return targetManagersForCreation[0]?.id || '';
+  });
+  const [selectedCcUserIds, setSelectedCcUserIds] = useState<string[]>(
+    () => initialCreateDraft?.selectedCcUserIds ?? []
+  );
+  const [queryTitleInput, setQueryTitleInput] = useState<string>(
+    () => initialCreateDraft?.queryTitleInput ?? ''
+  );
+  const [queryInput, setQueryInput] = useState<string>(
+    () => initialCreateDraft?.queryInput ?? ''
+  );
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>(
+    () => initialCreateDraft?.selectedAppointmentId ?? ''
+  );
   const [isSubmittingNew, setIsSubmittingNew] = useState<boolean>(false);
 
   // Attachment states for new query modal
-  const [attachedFiles, setAttachedFiles] = useState<QueryAttachment[]>([]);
+  const [attachedFiles, setAttachedFiles] = useState<QueryAttachment[]>(
+    () => initialCreateDraft?.attachedFiles ?? []
+  );
   const [isReadingFiles, setIsReadingFiles] = useState<boolean>(false);
   const [isDraggingOver, setIsDraggingOver] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const createBackdropMouseDownRef = useRef<boolean>(false);
+
+  // Keep draft persisted across portal tab switches and browser tab discards while modal stays open
+  useEffect(() => {
+    if (!showCreateModal) return;
+    saveCreateQueryDraft({
+      userId: currentUser.id,
+      isOpen: true,
+      selectedManagerId,
+      selectedAppointmentId,
+      selectedCcUserIds,
+      queryTitleInput,
+      queryInput,
+      isUrgentDraft,
+      attachedFiles,
+      updatedAtMs: Date.now(),
+    });
+  }, [
+    showCreateModal,
+    currentUser.id,
+    selectedManagerId,
+    selectedAppointmentId,
+    selectedCcUserIds,
+    queryTitleInput,
+    queryInput,
+    isUrgentDraft,
+    attachedFiles,
+  ]);
 
   const handleFilesAdded = async (files: FileList | File[]) => {
     if (!files || files.length === 0) return;
@@ -544,6 +603,9 @@ export const QueryPage: React.FC<QueryPageProps> = ({
         `Discussion summary from appointment ${initialFollowupAppointment.id} held on ${initialFollowupAppointment.scheduledAt}.\n\nAgenda / Points discussed:\n${initialFollowupAppointment.agenda || 'N/A'}`
       );
       setSelectedAppointmentId(initialFollowupAppointment.id);
+      setSelectedCcUserIds([]);
+      setAttachedFiles([]);
+      setIsUrgentDraft(false);
 
       const mgr = managers.find(
         (m) =>
@@ -553,14 +615,37 @@ export const QueryPage: React.FC<QueryPageProps> = ({
             initialFollowupAppointment.attendees.some((a) => a.id === m.id))
       );
       if (mgr) setSelectedManagerId(mgr.id);
+      onConsumeFollowupAppointment?.();
     }
-  }, [initialFollowupAppointment, managers]);
+  }, [initialFollowupAppointment, managers, onConsumeFollowupAppointment]);
+
+  const handleDismissCreateModal = () => {
+    setShowCreateModal(false);
+    setQueryTitleInput('');
+    setQueryInput('');
+    setSelectedAppointmentId('');
+    setSelectedCcUserIds([]);
+    setAttachedFiles([]);
+    setIsUrgentDraft(false);
+    if (targetManagersForCreation.length > 0) {
+      setSelectedManagerId(targetManagersForCreation[0].id);
+    }
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    clearCreateQueryDraft();
+  };
 
   const handleOpenCreateModal = () => {
     if (targetManagersForCreation.length > 0) {
       setSelectedManagerId(targetManagersForCreation[0].id);
     }
+    setSelectedAppointmentId('');
     setSelectedCcUserIds([]);
+    setQueryTitleInput('');
+    setQueryInput('');
+    setAttachedFiles([]);
+    setIsUrgentDraft(false);
     setShowCreateModal(true);
   };
 
@@ -582,7 +667,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   }, [appointments, currentUser, selectedManagerForCreation]);
 
   useEffect(() => {
-    if (selectedAppointmentId && selectedManagerForCreation) {
+    if (selectedAppointmentId && selectedManagerForCreation && appointments.length > 0) {
       const apt = appointments.find((a) => a.id === selectedAppointmentId);
       if (!apt || !isUserParticipantInAppointment(apt, selectedManagerForCreation)) {
         setSelectedAppointmentId('');
@@ -1039,13 +1124,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
         ccUsers: ccUsersToAttach,
       });
 
-      setQueryTitleInput('');
-      setQueryInput('');
-      setSelectedAppointmentId('');
-      setSelectedCcUserIds([]);
-      setAttachedFiles([]);
-      setIsUrgentDraft(false);
-      setShowCreateModal(false);
+      handleDismissCreateModal();
     } finally {
       setIsSubmittingNew(false);
     }
@@ -1791,7 +1870,18 @@ export const QueryPage: React.FC<QueryPageProps> = ({
           CREATE NEW QUERY MODAL
          ======================================================================== */}
       {showCreateModal && (
-        <div className="modal-backdrop" onClick={() => setShowCreateModal(false)}>
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            createBackdropMouseDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (createBackdropMouseDownRef.current && e.target === e.currentTarget && !isSubmittingNew) {
+              handleDismissCreateModal();
+            }
+            createBackdropMouseDownRef.current = false;
+          }}
+        >
           <div
             className="modal-dialog query-modal-unified"
             onClick={(e) => e.stopPropagation()}
@@ -1809,7 +1899,9 @@ export const QueryPage: React.FC<QueryPageProps> = ({
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => {
+                  if (!isSubmittingNew) handleDismissCreateModal();
+                }}
                 aria-label="Close"
               >
                 ✕
@@ -1995,9 +2087,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                   type="button"
                   className="btn-secondary"
                   onClick={() => {
-                    setShowCreateModal(false);
-                    setIsUrgentDraft(false);
-                    setAttachedFiles([]);
+                    if (!isSubmittingNew) handleDismissCreateModal();
                   }}
                 >
                   Cancel
