@@ -1239,7 +1239,9 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     if (!userMatch) return null;
     if (userMatch.role === 'manager') return 'Mgr';
     if (userMatch.role === 'account_manager') {
-      return userMatch.roleLabel === 'Salesman' ? 'Salesman' : 'AM';
+      return userMatch.roleLabel && userMatch.roleLabel !== 'Account Manager'
+        ? userMatch.roleLabel
+        : 'AM';
     }
     return 'Admin';
   };
@@ -1993,7 +1995,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     .filter((u) => !selectedCcUserIds.includes(u.id))
                     .map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({u.role === 'manager' ? 'Mgr' : u.roleLabel === 'Salesman' ? 'Salesman' : u.role === 'account_manager' ? 'AM' : 'Admin'})
+                        {u.name} ({u.role === 'manager' ? 'Mgr' : u.role === 'account_manager' ? (u.roleLabel && u.roleLabel !== 'Account Manager' ? u.roleLabel : 'AM') : 'Admin'})
                       </option>
                     ))}
                 </select>
