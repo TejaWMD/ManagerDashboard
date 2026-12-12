@@ -34,6 +34,16 @@ export const AUTHORIZED_USERS: UserAccount[] = [
   },
   // SE (Account Manager permissions)
   {
+    id: 'mgr-13',
+    name: 'Malik',
+    email: 'wmdmalik@gmail.com',
+    password: '',
+    role: 'account_manager',
+    roleLabel: 'SE',
+    avatarInitials: 'ML',
+    phone: '',
+  },
+  {
     id: 'am-4',
     name: 'Wan',
     email: 'wmdwan@gmail.com',
@@ -205,16 +215,6 @@ export const AUTHORIZED_USERS: UserAccount[] = [
     avatarInitials: 'NT',
     phone: '',
   },
-  {
-    id: 'mgr-13',
-    name: 'Malik',
-    email: 'wmdmalik@gmail.com',
-    password: '',
-    role: 'manager',
-    roleLabel: 'Manager',
-    avatarInitials: 'ML',
-    phone: '',
-  },
 
   // Admins
   {
@@ -233,7 +233,7 @@ export const AUTHORIZED_USERS: UserAccount[] = [
     email: 'wmgteja@gmail.com',
     password: '',
     role: 'admin',
-    roleLabel: 'Admin',
+    roleLabel: 'Superadmin',
     avatarInitials: 'TJ',
     phone: '',
   },
