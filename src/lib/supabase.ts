@@ -1024,10 +1024,16 @@ export async function ensureUsersSeededInDb(extraUser?: UserAccount | null): Pro
   }
 }
 
+let cachedUsersList: UserAccount[] = AUTHORIZED_USERS;
+
+export function getCachedUsers(): UserAccount[] {
+  return cachedUsersList;
+}
+
 export async function fetchUsersFromDb(): Promise<UserAccount[]> {
   try {
     const { data, error } = await supabase.from('users').select('*');
-    if (error || !data) return AUTHORIZED_USERS;
+    if (error || !data) return cachedUsersList;
 
     const dbRows = data as Array<{
       id: string;
@@ -1042,18 +1048,28 @@ export async function fetchUsersFromDb(): Promise<UserAccount[]> {
     }>;
 
     const validRoles = new Set<UserRole>(['account_manager', 'manager', 'admin']);
-    const merged: UserAccount[] = AUTHORIZED_USERS.map((localUser) => {
+    const merged: UserAccount[] = [];
+
+    for (const localUser of AUTHORIZED_USERS) {
       const dbMatch = dbRows.find((d) => d.id === localUser.id);
       if (dbMatch) {
-        return {
+        if (dbMatch.status === 'Inactive') continue;
+        const resolvedRole = validRoles.has(dbMatch.role as UserRole)
+          ? (dbMatch.role as UserRole)
+          : localUser.role;
+        merged.push({
           ...localUser,
           name: dbMatch.name || localUser.name,
           email: dbMatch.email || localUser.email,
+          role: resolvedRole,
+          roleLabel: dbMatch.role_label || localUser.roleLabel,
+          avatarInitials: dbMatch.avatar_initials || localUser.avatarInitials,
           phone: dbMatch.phone || localUser.phone || '',
-        };
+        });
+      } else {
+        merged.push(localUser);
       }
-      return localUser;
-    });
+    }
 
     const knownIds = new Set(merged.map((u) => u.id.toLowerCase()));
     for (const row of dbRows) {
@@ -1079,9 +1095,10 @@ export async function fetchUsersFromDb(): Promise<UserAccount[]> {
       knownIds.add(row.id.toLowerCase());
     }
 
+    cachedUsersList = merged;
     return merged;
   } catch {
-    return AUTHORIZED_USERS;
+    return cachedUsersList;
   }
 }
 
@@ -2461,8 +2478,9 @@ export function mapRowToAppointment(row: AppointmentRow): Appointment {
         .map((n) => n.trim())
         .filter(Boolean);
       const matchedUsers: AppointmentAttendee[] = [];
+      const knownUsers = getCachedUsers();
       for (const name of names) {
-        const found = AUTHORIZED_USERS.find(
+        const found = knownUsers.find(
           (u) => u.name.toLowerCase() === name.toLowerCase()
         );
         if (found) {
@@ -2480,7 +2498,7 @@ export function mapRowToAppointment(row: AppointmentRow): Appointment {
     }
 
     if (parsedAttendees.length === 0 && row.receiver_id) {
-      const foundById = AUTHORIZED_USERS.find((u) => u.id === row.receiver_id);
+      const foundById = getCachedUsers().find((u) => u.id === row.receiver_id);
       parsedAttendees = [
         {
           id: row.receiver_id,

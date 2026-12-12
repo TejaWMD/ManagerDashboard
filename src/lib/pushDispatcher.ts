@@ -12,8 +12,7 @@ import {
   markUrgentQueryFinished,
   clearUrgentReminderLocally,
 } from './slaDelayChecker';
-import { AUTHORIZED_USERS } from '../data/users';
-import { supabase } from './supabase';
+import { supabase, getCachedUsers } from './supabase';
 import { showWebNotification } from './notifications';
 import { formatDateTime } from './dateUtils';
 
@@ -41,7 +40,7 @@ export interface DispatchNotificationParams {
 
 // Compute all admin user IDs
 export function getAdminUserIds(): string[] {
-  return AUTHORIZED_USERS.filter((u) => u.role === 'admin').map((u) => u.id);
+  return getCachedUsers().filter((u) => u.role === 'admin').map((u) => u.id);
 }
 
 // Determine target recipients strictly according to requirements:
@@ -117,11 +116,12 @@ export function formatNotificationContent(
   remarkText?: string
 ): { title: string; body: string } {
   const actorRoleLabel =
-    actor.role === 'manager'
+    actor.roleLabel ||
+    (actor.role === 'manager'
       ? 'Manager'
       : actor.role === 'account_manager'
       ? 'Account Manager'
-      : 'Admin';
+      : 'Admin');
 
   switch (event) {
     case 'NEW_QUERY':
@@ -332,12 +332,14 @@ export function computeAppointmentRecipients(
   const adminIds = getAdminUserIds();
   const attendeeIds: string[] = [];
 
+  const knownUsers = getCachedUsers();
+
   if (Array.isArray(appointment.attendees) && appointment.attendees.length > 0) {
     for (const att of appointment.attendees) {
       if (att.id) {
         attendeeIds.push(att.id);
       } else {
-        const matched = AUTHORIZED_USERS.find(
+        const matched = knownUsers.find(
           (u) =>
             (att.email && u.email.toLowerCase() === att.email.toLowerCase()) ||
             (att.name && u.name.toLowerCase() === att.name.toLowerCase())
@@ -350,7 +352,7 @@ export function computeAppointmentRecipients(
   if (appointment.receiverId) {
     attendeeIds.push(appointment.receiverId);
   } else if (appointment.receiverEmail || appointment.receiverName) {
-    const matchedReceiver = AUTHORIZED_USERS.find(
+    const matchedReceiver = knownUsers.find(
       (u) =>
         (appointment.receiverEmail &&
           u.email.toLowerCase() === appointment.receiverEmail.toLowerCase()) ||
@@ -362,7 +364,7 @@ export function computeAppointmentRecipients(
 
   let requesterId = appointment.requesterId;
   if (!requesterId && (appointment.requesterEmail || appointment.requesterName)) {
-    const matchedRequester = AUTHORIZED_USERS.find(
+    const matchedRequester = knownUsers.find(
       (u) =>
         (appointment.requesterEmail &&
           u.email.toLowerCase() === appointment.requesterEmail.toLowerCase()) ||

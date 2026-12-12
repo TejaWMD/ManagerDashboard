@@ -229,6 +229,8 @@ export const App: React.FC = () => {
   // Keep fresh references for realtime subscription closures
   const currentUserRef = useRef<UserAccount | null>(currentUser);
   currentUserRef.current = currentUser;
+  const allUsersRef = useRef<UserAccount[]>(allUsers);
+  allUsersRef.current = allUsers;
   const queriesRef = useRef<Query[]>(queries);
   queriesRef.current = queries;
   const appointmentsRef = useRef<Appointment[]>(appointments);
@@ -601,15 +603,16 @@ export const App: React.FC = () => {
 
             // Trigger real-time browser/system notification on receiver's device
             if (user && incoming.accountManagerId !== user.id) {
-              const senderObj = AUTHORIZED_USERS.find(
+              const senderObj = allUsersRef.current.find(
                 (u) => u.id === incoming.accountManagerId
               );
               const senderRolePrefix =
-                senderObj?.role === 'manager'
+                senderObj?.roleLabel ||
+                (senderObj?.role === 'manager'
                   ? 'Manager'
                   : senderObj?.role === 'account_manager'
                   ? 'Account Manager'
-                  : '';
+                  : '');
               const senderLabel = senderRolePrefix
                 ? `${senderRolePrefix} ${incoming.accountManagerName}`
                 : incoming.accountManagerName;
@@ -665,15 +668,16 @@ export const App: React.FC = () => {
 
             // Trigger real-time browser/system notifications for relevant receivers
             if (prevItem && user) {
-              const senderObj = AUTHORIZED_USERS.find(
+              const senderObj = allUsersRef.current.find(
                 (u) => u.id === updated.accountManagerId
               );
               const senderRolePrefix =
-                senderObj?.role === 'manager'
+                senderObj?.roleLabel ||
+                (senderObj?.role === 'manager'
                   ? 'Manager'
                   : senderObj?.role === 'account_manager'
                   ? 'Account Manager'
-                  : '';
+                  : '');
               const senderLabel = senderRolePrefix
                 ? `${senderRolePrefix} ${updated.accountManagerName}`
                 : updated.accountManagerName;
@@ -2815,6 +2819,7 @@ export const App: React.FC = () => {
           ) : (
             <QueryPage
               currentUser={currentUser}
+              users={allUsers}
               queries={queries}
               savingQueryId={savingQueryId}
               appointments={appointments}

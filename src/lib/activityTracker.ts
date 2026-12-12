@@ -1,5 +1,5 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from './supabase';
+import { supabase, getCachedUsers } from './supabase';
 import { formatDate, parseDateToMs } from './dateUtils';
 import {
   ActivityActionType,
@@ -11,7 +11,6 @@ import {
   UserActivity,
   UserPresence,
 } from '../types';
-import { AUTHORIZED_USERS } from '../data/users';
 
 export const ACTIVITIES_STORAGE_KEY = 'wm_portal_activities_v3';
 export const PRESENCE_STORAGE_KEY = 'wm_portal_presence_v2';
@@ -794,7 +793,7 @@ export function synthesizeHistoricalActivities(
 
   // 3. Baseline profile registration entries for any user that does not have recent activities yet (e.g. Usha)
   const existingUserIds = new Set(list.map((act) => act.userId));
-  for (const u of AUTHORIZED_USERS) {
+  for (const u of getCachedUsers()) {
     if (!existingUserIds.has(u.id)) {
       list.push({
         id: `syn-profile-${u.id}`,

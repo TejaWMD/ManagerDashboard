@@ -56,6 +56,7 @@ import './QueryPage.css';
 
 interface QueryPageProps {
   currentUser: UserAccount;
+  users?: UserAccount[];
   queries: Query[];
   savingQueryId: string | null;
   appointments?: Appointment[];
@@ -150,6 +151,7 @@ type ManagerViewScope = 'ALL' | 'RECEIVED' | 'SENT' | 'CC';
 
 export const QueryPage: React.FC<QueryPageProps> = ({
   currentUser,
+  users,
   queries,
   savingQueryId,
   appointments = [],
@@ -163,14 +165,19 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   onUpdateQuery,
   onDeleteQuery,
 }) => {
+  const userList = useMemo(
+    () => (users && users.length > 0 ? users : AUTHORIZED_USERS),
+    [users]
+  );
+
   const senders = useMemo(
-    () => AUTHORIZED_USERS.filter((u) => u.role === 'account_manager' || u.role === 'manager'),
-    []
+    () => userList.filter((u) => u.role === 'account_manager' || u.role === 'manager'),
+    [userList]
   );
 
   const managers = useMemo(
-    () => AUTHORIZED_USERS.filter((u) => u.role === 'manager'),
-    []
+    () => userList.filter((u) => u.role === 'manager'),
+    [userList]
   );
 
   const targetManagersForCreation = useMemo(() => {
@@ -412,7 +419,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     try {
       const newCcUsers: QueryCCUser[] = modalCcDraftIds
         .map((id) => {
-          const u = AUTHORIZED_USERS.find((usr) => usr.id === id);
+          const u = userList.find((usr) => usr.id === id);
           return u ? { id: u.id, name: u.name, email: u.email, role: u.role } : null;
         })
         .filter((u): u is QueryCCUser => u !== null);
@@ -654,8 +661,8 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   }, [managers, selectedManagerId]);
 
   const eligibleCcUsersForCreation = useMemo(() => {
-    return AUTHORIZED_USERS.filter((u) => u.id !== currentUser.id && u.id !== selectedManagerId);
-  }, [currentUser.id, selectedManagerId]);
+    return userList.filter((u) => u.id !== currentUser.id && u.id !== selectedManagerId);
+  }, [userList, currentUser.id, selectedManagerId]);
 
   const linkableAppointmentsForCreation = useMemo(() => {
     if (!selectedManagerForCreation) return [];
@@ -1107,7 +1114,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     try {
       const ccUsersToAttach: QueryCCUser[] = selectedCcUserIds
         .map((id) => {
-          const u = AUTHORIZED_USERS.find((usr) => usr.id === id);
+          const u = userList.find((usr) => usr.id === id);
           return u ? { id: u.id, name: u.name, email: u.email, role: u.role } : null;
         })
         .filter((u): u is QueryCCUser => u !== null);
@@ -1228,9 +1235,13 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   };
 
   const getSenderRoleBadge = (senderId: string) => {
-    const userMatch = AUTHORIZED_USERS.find((u) => u.id === senderId);
+    const userMatch = userList.find((u) => u.id === senderId);
     if (!userMatch) return null;
-    return userMatch.role === 'manager' ? 'Mgr' : userMatch.role === 'account_manager' ? 'AM' : 'Admin';
+    if (userMatch.role === 'manager') return 'Mgr';
+    if (userMatch.role === 'account_manager') {
+      return userMatch.roleLabel === 'Salesman' ? 'Salesman' : 'AM';
+    }
+    return 'Admin';
   };
 
   const canAddQuery =
@@ -1948,7 +1959,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                 {selectedCcUserIds.length > 0 && (
                   <div className="cc-chips-container">
                     {selectedCcUserIds.map((userId) => {
-                      const u = AUTHORIZED_USERS.find((usr) => usr.id === userId);
+                      const u = userList.find((usr) => usr.id === userId);
                       if (!u) return null;
                       return (
                         <span key={userId} className="cc-chip">
@@ -1982,7 +1993,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     .filter((u) => !selectedCcUserIds.includes(u.id))
                     .map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({u.role === 'manager' ? 'Mgr' : u.role === 'account_manager' ? 'AM' : 'Admin'})
+                        {u.name} ({u.role === 'manager' ? 'Mgr' : u.roleLabel === 'Salesman' ? 'Salesman' : u.role === 'account_manager' ? 'AM' : 'Admin'})
                       </option>
                     ))}
                 </select>
@@ -2477,7 +2488,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     <div className="modal-cc-editor" style={{ flex: 1 }}>
                       <div className="cc-chips-container">
                         {modalCcDraftIds.map((userId) => {
-                          const u = AUTHORIZED_USERS.find((usr) => usr.id === userId);
+                          const u = userList.find((usr) => usr.id === userId);
                           if (!u) return null;
                           return (
                             <span key={userId} className="cc-chip">
@@ -2504,7 +2515,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                         }}
                       >
                         <option value="">+ Add member...</option>
-                        {AUTHORIZED_USERS.filter(
+                        {userList.filter(
                           (u) =>
                             u.id !== activeViewingQuery.accountManagerId &&
                             u.id !== activeViewingQuery.managerId &&
