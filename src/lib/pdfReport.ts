@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import wmdLogoUrl from '../assets/wmd-logo.jpg';
 import {
+  isAdminOrSuperadmin,
   isQueryDelayed,
   isQueryDone,
   ManagerKpiStats,
@@ -160,8 +161,8 @@ interface ManagerReportProfile {
 }
 
 /**
- * Generates a neat, evenly spaced, collision-free Manager KPI & Ratings PDF report.
- * Strictly includes Managers only (excludes Account Managers and Admins).
+ * Generates a neat, evenly spaced, collision-free Team KPI & Ratings PDF report.
+ * Includes all KPI-eligible team members (excludes Admins and Superadmins).
  */
 export async function generateWeeklyManagerReportPdf({
   queries,
@@ -174,7 +175,7 @@ export async function generateWeeklyManagerReportPdf({
   filename: string;
   pages: number;
 }> {
-  const onlyManagers = managers.filter((u) => u.role === 'manager');
+  const onlyManagers = managers.filter((u) => !isAdminOrSuperadmin(u));
 
   const { stats, teamAverageKpi, teamAverageRating } = calculateAllManagersKpi(
     queries,
@@ -539,12 +540,12 @@ export async function generateWeeklyManagerReportPdf({
   doc.line(marginX, curY, marginX + contentWidth, curY);
   curY += 4.2;
 
-  // MANAGER TEAM SUMMARY (4 Pastel Cards)
+  // TEAM SUMMARY (4 Pastel Cards)
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.2);
   doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
   doc.text(
-    `MANAGERS OVERVIEW (${onlyManagers.length} MANAGERS)`,
+    `TEAM OVERVIEW (${onlyManagers.length} MEMBERS)`,
     marginX,
     curY + 2.0
   );
@@ -664,8 +665,8 @@ export async function generateWeeklyManagerReportPdf({
   // =========================================================================
   drawSectionPillHeader(
     curY,
-    '1. Managers KPI Summary',
-    `${onlyManagers.length} Managers · Ranked by Overall KPI`,
+    '1. Team KPI Summary',
+    `${onlyManagers.length} Members · Ranked by Overall KPI`,
     NAVY
   );
   curY += 8.6;
@@ -969,8 +970,8 @@ export async function generateWeeklyManagerReportPdf({
   curY = runningHeaderTopMargin;
   drawSectionPillHeader(
     curY,
-    '3. Individual Manager KPI Scorecards',
-    'Managers Only · Sorted by Rank',
+    '3. Individual Team KPI Scorecards',
+    'Excl. Admins · Sorted by Rank',
     NAVY
   );
   curY += 9.4;

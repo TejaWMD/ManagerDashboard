@@ -4,6 +4,8 @@ import {
   belongsToAccountManager,
   belongsToManager,
   getFirstManagerRemarkTimestampMs,
+  isReceiverRemark,
+  isSenderRemark,
 } from '../types';
 import { parseDateToMs } from './dateUtils';
 
@@ -162,24 +164,26 @@ export function calculateSenderSystemRating(
     }
   }
 
-  // 2. Check manager remarks in remarks log
+  // 2. Check receiver remarks in remarks log
   if (Array.isArray(query.remarks) && query.remarks.length > 0) {
-    const mgrRemarks = query.remarks.filter(
-      (r) => r.type === 'manager' || r.authorRole === 'manager'
-    );
+    const mgrRemarks = query.remarks
+      .filter((r) => isReceiverRemark(r, query))
+      .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     if (mgrRemarks.length > 0) {
       const earliestMgr = mgrRemarks[0];
       const earliestMgrMs = earliestMgr.createdAtMs || 0;
       if (earliestMgrMs > 0 && (!requestMs || earliestMgrMs < requestMs)) {
         requestMs = earliestMgrMs;
-        requestType = 'manager remark';
+        requestType = 'receiver remark';
 
         // Check if sender replied after this remark
-        const senderReplies = query.remarks.filter(
-          (r) =>
-            (r.type === 'sender' || r.authorRole === 'account_manager') &&
-            (r.createdAtMs || 0) >= earliestMgrMs
-        );
+        const senderReplies = query.remarks
+          .filter(
+            (r) =>
+              isSenderRemark(r, query) &&
+              (r.createdAtMs || 0) >= earliestMgrMs
+          )
+          .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
         if (senderReplies.length > 0) {
           responseMs = senderReplies[0].createdAtMs || null;
         } else if (query.accountManagerDone && query.completedAtMs) {

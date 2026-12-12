@@ -617,19 +617,27 @@ export const App: React.FC = () => {
                 ? `${senderRolePrefix} ${incoming.accountManagerName}`
                 : incoming.accountManagerName;
 
-              if (user.role === 'admin') {
-                showWebNotification(
-                  incoming.isUrgent ? '🚨 URGENT Query Created (Immediate)' : '🚨 New Query Created',
-                  incoming.isUrgent
-                    ? `[URGENT] ${senderLabel} submitted ${incoming.queryId} to Manager ${incoming.managerName} - Immediate Action Required!`
-                    : `${senderLabel} submitted ${incoming.queryId} to Manager ${incoming.managerName}`
-                );
-              } else if (user.id === incoming.managerId) {
+              const receiverObj = allUsersRef.current.find(
+                (u) => u.id === incoming.managerId
+              );
+              const receiverRolePrefix = receiverObj?.roleLabel || '';
+              const receiverLabel = receiverRolePrefix
+                ? `${receiverRolePrefix} ${incoming.managerName}`
+                : incoming.managerName;
+
+              if (belongsToManager(incoming, user)) {
                 showWebNotification(
                   incoming.isUrgent ? '🚨 URGENT Query Assigned (Immediate)' : '🚨 New Query Assigned',
                   incoming.isUrgent
                     ? `[URGENT] ${senderLabel} assigned ${incoming.queryId} to you! Requires immediate response.`
                     : `${senderLabel} assigned ${incoming.queryId} to you`
+                );
+              } else if (user.role === 'admin') {
+                showWebNotification(
+                  incoming.isUrgent ? '🚨 URGENT Query Created (Immediate)' : '🚨 New Query Created',
+                  incoming.isUrgent
+                    ? `[URGENT] ${senderLabel} submitted ${incoming.queryId} to ${receiverLabel} - Immediate Action Required!`
+                    : `${senderLabel} submitted ${incoming.queryId} to ${receiverLabel}`
                 );
               }
             }
@@ -683,29 +691,29 @@ export const App: React.FC = () => {
                 : updated.accountManagerName;
 
               if (updated.status === 'Completed' && prevItem.status !== 'Completed') {
-                if (user.id === updated.managerId || user.role === 'admin') {
+                if (belongsToManager(updated, user) || user.role === 'admin') {
                   showWebNotification(
                     '🎉 Query Completed',
                     `${updated.queryId} marked Completed by ${senderLabel}!`
                   );
                 }
               } else if (updated.managerDone !== prevItem.managerDone) {
-                if (user.id === updated.accountManagerId || user.role === 'admin') {
+                if (belongsToAccountManager(updated, user) || user.role === 'admin') {
                   showWebNotification(
-                    updated.managerDone ? '✅ Manager Marked Done' : '↩️ Manager Unmarked Done',
-                    `Manager ${updated.managerName} ${updated.managerDone ? 'marked Done on' : 'unmarked'} ${updated.queryId}`
+                    updated.managerDone ? '✅ Receiver Marked Done' : '↩️ Receiver Unmarked Done',
+                    `${updated.managerName} ${updated.managerDone ? 'marked Done on' : 'unmarked'} ${updated.queryId}`
                   );
                 }
               } else if (
                 updated.managerRemarkTitle !== prevItem.managerRemarkTitle ||
                 updated.managerRemark !== prevItem.managerRemark
               ) {
-                if (user.id === updated.accountManagerId || user.role === 'admin') {
+                if (belongsToAccountManager(updated, user) || user.role === 'admin') {
                   const mgrRemarkSummary =
                     updated.managerRemarkTitle || updated.managerRemark;
                   showWebNotification(
-                    '💬 Manager Added Remark',
-                    `Manager ${updated.managerName} on ${updated.queryId}: "${mgrRemarkSummary}"`
+                    '💬 Receiver Added Remark',
+                    `${updated.managerName} on ${updated.queryId}: "${mgrRemarkSummary}"`
                   );
                 }
               } else if (
@@ -716,7 +724,7 @@ export const App: React.FC = () => {
                   if (belongsToAccountManager(updated, user) || user.role === 'admin') {
                     showWebNotification(
                       '⏳ Extension Requested',
-                      `Manager ${updated.managerName} requested completion extension for ${updated.queryId}`
+                      `${updated.managerName} requested completion extension for ${updated.queryId}`
                     );
                   }
                 } else if (updated.extensionStatus === 'APPROVED') {
@@ -739,7 +747,7 @@ export const App: React.FC = () => {
                   prevItem.accountManagerRemarkTitle ||
                 updated.accountManagerRemark !== prevItem.accountManagerRemark
               ) {
-                if (user.id === updated.managerId || user.role === 'admin') {
+                if (belongsToManager(updated, user) || user.role === 'admin') {
                   const amRemarkSummary =
                     updated.accountManagerRemarkTitle ||
                     updated.accountManagerRemark;
@@ -2673,10 +2681,7 @@ export const App: React.FC = () => {
 
   const openQueriesCount = queries.filter((c) => {
     if (isQueryDone(c)) return false;
-    if (currentUser.role === 'account_manager') {
-      return belongsToAccountManager(c, currentUser);
-    }
-    if (currentUser.role === 'manager') {
+    if (currentUser.role === 'account_manager' || currentUser.role === 'manager') {
       return (
         belongsToManager(c, currentUser) ||
         belongsToAccountManager(c, currentUser)

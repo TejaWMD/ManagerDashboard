@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  isAdminOrSuperadmin,
   Query,
   UserAccount,
 } from '../../types';
@@ -11,6 +12,8 @@ import {
 import { redirectToMainApp } from '../../lib/sso';
 import wmdLogo from '../../assets/wmd-logo.jpg';
 import './KPIPage.css';
+
+const CARDS_PER_PAGE = 8;
 
 interface KPIPageProps {
   currentUser: UserAccount;
@@ -24,46 +27,90 @@ export const KPIPage: React.FC<KPIPageProps> = ({
   currentUser,
   queries,
   users,
-  onNavigate,
   onRefreshQueries,
 }) => {
   const userList = users && users.length > 0 ? users : AUTHORIZED_USERS;
-  const managers = useMemo(
-    () => userList.filter((u) => u.role === 'manager'),
+  // Include everyone for KPI except Admins & Superadmins
+  const kpiUsers = useMemo(
+    () => userList.filter((u) => !isAdminOrSuperadmin(u)),
     [userList]
   );
 
   // Default to 'all' so lifetime and historical queries from Supabase are fully displayed
   const [timeWindow, setTimeWindow] = useState<KpiTimeWindow>('all');
   const [selectedManagerId, setSelectedManagerId] = useState<string>('ALL');
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  // Automatically refresh queries straight from Supabase on mount
+  // Automatically refresh all historical queries straight from Supabase on mount
   useEffect(() => {
     if (onRefreshQueries) {
       onRefreshQueries().catch(() => {});
     }
   }, [onRefreshQueries]);
 
+  // Keep live SLA/overdue calculations up to date on KPI screen
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const handleManualRefresh = async () => {
     if (!onRefreshQueries || isRefreshing) return;
     setIsRefreshing(true);
     try {
       await onRefreshQueries();
+      setNowMs(Date.now());
     } finally {
       setIsRefreshing(false);
     }
   };
 
-  const nowMs = useMemo(() => Date.now(), []);
-
-  // Compute rolling KPI stats for all managers
+  // Compute KPI stats for all KPI-eligible users (everyone except Admins & Superadmins)
   const { stats: managerStats } = useMemo(() => {
-    return calculateAllManagersKpi(queries, managers, {
+    return calculateAllManagersKpi(queries, kpiUsers, {
       window: timeWindow,
       nowMs,
     });
-  }, [queries, managers, timeWindow, nowMs]);
+  }, [queries, kpiUsers, timeWindow, nowMs]);
+
+  const totalPages = Math.max(1, Math.ceil(managerStats.length / CARDS_PER_PAGE));
+
+  // Clamp currentPage when totalPages changes
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // Keyboard arrow navigation for convenience (PC & TV dashboards)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        setCurrentPage((prev) => Math.min(totalPages, prev + 1));
+      } else if (e.key === 'ArrowLeft') {
+        setCurrentPage((prev) => Math.max(1, prev - 1));
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [totalPages]);
+
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * CARDS_PER_PAGE;
+  const visibleStats = managerStats.slice(startIndex, startIndex + CARDS_PER_PAGE);
+
+  const handlePrevPage = () => {
+    setCurrentPage((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage((prev) => Math.min(totalPages, prev + 1));
+  };
 
   return (
     <div className="kpi-screen-container">
@@ -71,8 +118,40 @@ export const KPIPage: React.FC<KPIPageProps> = ({
       <header className="kpi-compact-header">
         <div className="kpi-header-left">
           <div className="kpi-title-cluster">
-            <h1 className="kpi-page-heading">Manager KPI</h1>
+            <h1 className="kpi-page-heading">Team KPI</h1>
           </div>
+
+          {totalPages > 1 && (
+            <nav className="kpi-pagination-bar" aria-label="KPI pages">
+              <button
+                type="button"
+                className="kpi-page-arrow-btn"
+                onClick={handlePrevPage}
+                disabled={safePage <= 1}
+                aria-label="Previous KPI page"
+                title="Previous page (Left Arrow)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <span className="kpi-page-indicator" aria-live="polite">
+                {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                className="kpi-page-arrow-btn"
+                onClick={handleNextPage}
+                disabled={safePage >= totalPages}
+                aria-label="Next KPI page"
+                title="Next page (Right Arrow)"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </nav>
+          )}
         </div>
 
         <div className="kpi-header-right">
@@ -95,28 +174,40 @@ export const KPIPage: React.FC<KPIPageProps> = ({
             <button
               type="button"
               className={`kpi-pill-btn ${timeWindow === 'all' ? 'kpi-pill-btn--active' : ''}`}
-              onClick={() => setTimeWindow('all')}
+              onClick={() => {
+                setTimeWindow('all');
+                setCurrentPage(1);
+              }}
             >
               All Time
             </button>
             <button
               type="button"
               className={`kpi-pill-btn ${timeWindow === '7d' ? 'kpi-pill-btn--active' : ''}`}
-              onClick={() => setTimeWindow('7d')}
+              onClick={() => {
+                setTimeWindow('7d');
+                setCurrentPage(1);
+              }}
             >
               7 Days
             </button>
             <button
               type="button"
               className={`kpi-pill-btn ${timeWindow === '14d' ? 'kpi-pill-btn--active' : ''}`}
-              onClick={() => setTimeWindow('14d')}
+              onClick={() => {
+                setTimeWindow('14d');
+                setCurrentPage(1);
+              }}
             >
               14 Days
             </button>
             <button
               type="button"
               className={`kpi-pill-btn ${timeWindow === '30d' ? 'kpi-pill-btn--active' : ''}`}
-              onClick={() => setTimeWindow('30d')}
+              onClick={() => {
+                setTimeWindow('30d');
+                setCurrentPage(1);
+              }}
             >
               30 Days
             </button>
@@ -135,13 +226,13 @@ export const KPIPage: React.FC<KPIPageProps> = ({
         </div>
       </header>
 
-      {/* 2. Unified 5-Card Balanced Grid (All cards full width, compact, fit to screen) */}
+      {/* 2. Fixed 4x2 Balanced Grid (8 cards per page; partial last page keeps exact 4-col x 2-row card sizing) */}
       <div className="kpi-five-cards-grid">
-        {/* Manager KPI Scorecards */}
-        <section className="kpi-managers-row" aria-label="Manager KPI Scorecards">
-          {managerStats.map((stat, idx) => {
+        <section className="kpi-managers-row" aria-label="Team KPI Scorecards">
+          {visibleStats.map((stat, localIdx) => {
+            const globalIdx = startIndex + localIdx;
             const rankMedal =
-              idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '🏅';
+              globalIdx === 0 ? '🥇' : globalIdx === 1 ? '🥈' : globalIdx === 2 ? '🥉' : '🏅';
             const isMe = currentUser.id === stat.manager.id;
             const isSelected = selectedManagerId === stat.manager.id;
 
@@ -203,13 +294,15 @@ export const KPIPage: React.FC<KPIPageProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="mgr-role-text">Manager</span>
+                      <span className="mgr-role-text">
+                        {stat.manager.roleLabel || 'Team Member'}
+                      </span>
                     </div>
                   </div>
 
                   <div className="mgr-rank-pill">
                     <span className="rank-emoji">{rankMedal}</span>
-                    <span className="rank-text">#{idx + 1}</span>
+                    <span className="rank-text">#{globalIdx + 1}</span>
                   </div>
                 </div>
 

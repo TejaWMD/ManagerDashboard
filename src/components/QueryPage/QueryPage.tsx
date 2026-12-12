@@ -170,23 +170,26 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     [users]
   );
 
-  const senders = useMemo(
-    () => userList.filter((u) => u.role === 'account_manager' || u.role === 'manager'),
-    [userList]
-  );
+  const senders = useMemo(() => userList, [userList]);
 
-  const managers = useMemo(
-    () => userList.filter((u) => u.role === 'manager'),
-    [userList]
-  );
+  const receivers = useMemo(() => userList, [userList]);
 
-  const targetManagersForCreation = useMemo(() => {
-    if (currentUser.role === 'manager') {
-      const otherManagers = managers.filter((m) => m.id !== currentUser.id);
-      return otherManagers.length > 0 ? otherManagers : managers;
-    }
-    return managers;
-  }, [currentUser, managers]);
+  const targetReceiversForCreation = useMemo(() => {
+    const others = receivers.filter((u) => u.id !== currentUser.id);
+    return others.length > 0 ? others : receivers;
+  }, [currentUser.id, receivers]);
+
+  const formatUserOptionLabel = (u: UserAccount): string => {
+    const badge =
+      u.role === 'manager'
+        ? 'Mgr'
+        : u.role === 'account_manager'
+        ? u.roleLabel && u.roleLabel !== 'Account Manager'
+          ? u.roleLabel
+          : 'AM'
+        : u.roleLabel || 'Admin';
+    return `${u.name} (${badge})`;
+  };
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -215,10 +218,10 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   );
   const [selectedManagerId, setSelectedManagerId] = useState<string>(() => {
     const savedId = initialCreateDraft?.selectedManagerId;
-    if (savedId && targetManagersForCreation.some((m) => m.id === savedId)) {
+    if (savedId && targetReceiversForCreation.some((m) => m.id === savedId)) {
       return savedId;
     }
-    return targetManagersForCreation[0]?.id || '';
+    return targetReceiversForCreation[0]?.id || '';
   });
   const [selectedCcUserIds, setSelectedCcUserIds] = useState<string[]>(
     () => initialCreateDraft?.selectedCcUserIds ?? []
@@ -614,17 +617,17 @@ export const QueryPage: React.FC<QueryPageProps> = ({
       setAttachedFiles([]);
       setIsUrgentDraft(false);
 
-      const mgr = managers.find(
+      const recipient = targetReceiversForCreation.find(
         (m) =>
           m.id === initialFollowupAppointment.receiverId ||
           m.id === initialFollowupAppointment.requesterId ||
           (Array.isArray(initialFollowupAppointment.attendees) &&
             initialFollowupAppointment.attendees.some((a) => a.id === m.id))
       );
-      if (mgr) setSelectedManagerId(mgr.id);
+      if (recipient) setSelectedManagerId(recipient.id);
       onConsumeFollowupAppointment?.();
     }
-  }, [initialFollowupAppointment, managers, onConsumeFollowupAppointment]);
+  }, [initialFollowupAppointment, targetReceiversForCreation, onConsumeFollowupAppointment]);
 
   const handleDismissCreateModal = () => {
     setShowCreateModal(false);
@@ -634,8 +637,8 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     setSelectedCcUserIds([]);
     setAttachedFiles([]);
     setIsUrgentDraft(false);
-    if (targetManagersForCreation.length > 0) {
-      setSelectedManagerId(targetManagersForCreation[0].id);
+    if (targetReceiversForCreation.length > 0) {
+      setSelectedManagerId(targetReceiversForCreation[0].id);
     }
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -644,8 +647,8 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   };
 
   const handleOpenCreateModal = () => {
-    if (targetManagersForCreation.length > 0) {
-      setSelectedManagerId(targetManagersForCreation[0].id);
+    if (targetReceiversForCreation.length > 0) {
+      setSelectedManagerId(targetReceiversForCreation[0].id);
     }
     setSelectedAppointmentId('');
     setSelectedCcUserIds([]);
@@ -657,8 +660,8 @@ export const QueryPage: React.FC<QueryPageProps> = ({
   };
 
   const selectedManagerForCreation = useMemo(() => {
-    return managers.find((m) => m.id === selectedManagerId) || null;
-  }, [managers, selectedManagerId]);
+    return receivers.find((m) => m.id === selectedManagerId) || null;
+  }, [receivers, selectedManagerId]);
 
   const eligibleCcUsersForCreation = useMemo(() => {
     return userList.filter((u) => u.id !== currentUser.id && u.id !== selectedManagerId);
@@ -1004,10 +1007,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
 
   const roleScopedQueries = useMemo(() => {
     return queries.filter((c) => {
-      if (currentUser.role === 'account_manager') {
-        return belongsToAccountManager(c, currentUser) || isUserCcOnQuery(c, currentUser);
-      }
-      if (currentUser.role === 'manager') {
+      if (currentUser.role === 'account_manager' || currentUser.role === 'manager') {
         return (
           belongsToManager(c, currentUser) ||
           belongsToAccountManager(c, currentUser) ||
@@ -1024,7 +1024,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
 
   const sortedAndFilteredQueries = useMemo(() => {
     const selectedSenderObj = senders.find((s) => s.id === filterSenderId);
-    const selectedMgrObj = managers.find((m) => m.id === filterManagerId);
+    const selectedMgrObj = receivers.find((m) => m.id === filterManagerId);
 
     const filtered = roleScopedQueries.filter((c) => {
       if (managerViewType !== 'ALL') {
@@ -1066,7 +1066,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     filterManagerId,
     filterStatus,
     senders,
-    managers,
+    receivers,
     timestampOrder,
     nowMs,
     currentUser,
@@ -1099,13 +1099,13 @@ export const QueryPage: React.FC<QueryPageProps> = ({
       return;
     }
 
-    const targetManager = managers.find((m) => m.id === selectedManagerId);
+    const targetManager = receivers.find((m) => m.id === selectedManagerId);
     if (!targetManager) return;
 
     if (selectedAppointmentId) {
       const linkedApt = appointments.find((a) => a.id === selectedAppointmentId);
       if (!linkedApt || !isUserParticipantInAppointment(linkedApt, targetManager)) {
-        alert(`Manager ${targetManager.name} must be an attendee in the linked appointment.`);
+        alert(`${targetManager.name} must be an attendee in the linked appointment.`);
         return;
       }
     }
@@ -1243,7 +1243,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
         ? userMatch.roleLabel
         : 'AM';
     }
-    return 'Admin';
+    return userMatch.roleLabel || 'Admin';
   };
 
   const canAddQuery =
@@ -1319,7 +1319,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
               interactiveExt
                 ? (e) => {
                     e.stopPropagation();
-                    if (isSender || isAdmin || currentUser.role === 'account_manager') {
+                    if (isSender || isAdmin) {
                       setExtensionReviewModalQuery(item);
                     } else {
                       openExtensionModal(item);
@@ -1437,51 +1437,47 @@ export const QueryPage: React.FC<QueryPageProps> = ({
         {/* Collapsible Filter Drawer */}
         {showFiltersPanel && (
           <div className="query-filter-drawer">
-            {(currentUser.role === 'manager' || currentUser.role === 'account_manager') && (
-              <div className="filter-drawer-item">
-                <label htmlFor="filter-view-scope">Scope</label>
-                <select
-                  id="filter-view-scope"
-                  value={managerViewType}
-                  onChange={(e) => setManagerViewType(e.target.value as ManagerViewScope)}
-                >
-                  <option value="ALL">All Queries</option>
-                  {currentUser.role === 'manager' && <option value="RECEIVED">Assigned to Me</option>}
-                  <option value="SENT">Sent by Me</option>
-                  <option value="CC">CC&apos;d ({ccCountForUser})</option>
-                </select>
-              </div>
-            )}
-
-            {(currentUser.role === 'manager' || currentUser.role === 'admin') && (
-              <div className="filter-drawer-item">
-                <label htmlFor="filter-sender">Sender</label>
-                <select
-                  id="filter-sender"
-                  value={filterSenderId}
-                  onChange={(e) => setFilterSenderId(e.target.value)}
-                >
-                  <option value="ALL">All Senders</option>
-                  {senders.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.role === 'manager' ? 'Mgr' : 'AM'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="filter-drawer-item">
+              <label htmlFor="filter-view-scope">Scope</label>
+              <select
+                id="filter-view-scope"
+                value={managerViewType}
+                onChange={(e) => setManagerViewType(e.target.value as ManagerViewScope)}
+              >
+                <option value="ALL">All Queries</option>
+                <option value="RECEIVED">Assigned to Me</option>
+                <option value="SENT">Sent by Me</option>
+                <option value="CC">CC&apos;d ({ccCountForUser})</option>
+              </select>
+            </div>
 
             <div className="filter-drawer-item">
-              <label htmlFor="filter-mgr">Manager</label>
+              <label htmlFor="filter-sender">Sender</label>
+              <select
+                id="filter-sender"
+                value={filterSenderId}
+                onChange={(e) => setFilterSenderId(e.target.value)}
+              >
+                <option value="ALL">All Senders</option>
+                {senders.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {formatUserOptionLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="filter-drawer-item">
+              <label htmlFor="filter-mgr">Receiver</label>
               <select
                 id="filter-mgr"
                 value={filterManagerId}
                 onChange={(e) => setFilterManagerId(e.target.value)}
               >
-                <option value="ALL">All Managers</option>
-                {managers.map((mgr) => (
-                  <option key={mgr.id} value={mgr.id}>
-                    {mgr.name}
+                <option value="ALL">All Receivers</option>
+                {receivers.map((rec) => (
+                  <option key={rec.id} value={rec.id}>
+                    {formatUserOptionLabel(rec)}
                   </option>
                 ))}
               </select>
@@ -1533,7 +1529,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                 <th>Query</th>
                 <th className="th-center">Status</th>
                 <th>From</th>
-                <th>Manager</th>
+                <th>Assigned To</th>
                 <th
                   className="th-sortable"
                   onClick={() => setTimestampOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
@@ -1541,8 +1537,8 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                   <span>Timeline</span>
                   <span className="sort-indicator">{timestampOrder === 'desc' ? '↓' : '↑'}</span>
                 </th>
-                <th>Mgr Remark</th>
-                <th className="th-center">Mgr Done</th>
+                <th>Receiver Remark</th>
+                <th className="th-center">Receiver Done</th>
                 <th>Sender Remark</th>
                 <th className="th-center">Sender Done</th>
                 <th className="th-center">Rating</th>
@@ -1656,10 +1652,18 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                       </div>
                     </td>
 
-                    {/* Manager */}
+                    {/* Receiver */}
                     <td className="td-person">
                       <div className="person-cell-wrapper">
                         <span>{item.managerName}</span>
+                        {(() => {
+                          const recRoleBadge = getSenderRoleBadge(item.managerId);
+                          return recRoleBadge ? (
+                            <span className={`person-role-tag person-role-tag--${recRoleBadge.toLowerCase()}`}>
+                              {recRoleBadge}
+                            </span>
+                          ) : null;
+                        })()}
                         {isAssignedManager && <span className="person-self-tag">(You)</span>}
                       </div>
                     </td>
@@ -1931,9 +1935,9 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     onChange={(e) => setSelectedManagerId(e.target.value)}
                     required
                   >
-                    {targetManagersForCreation.map((mgr) => (
-                      <option key={mgr.id} value={mgr.id}>
-                        {mgr.name}
+                    {targetReceiversForCreation.map((rec) => (
+                      <option key={rec.id} value={rec.id}>
+                        {formatUserOptionLabel(rec)}
                       </option>
                     ))}
                   </select>
@@ -2091,7 +2095,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
               {isUrgentDraft && (
                 <div className="urgent-mode-notice">
                   <span>🚨</span>
-                  <span>Urgent: 1-hour manager SLA</span>
+                  <span>Urgent: 1-hour receiver SLA</span>
                 </div>
               )}
 
@@ -2305,8 +2309,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     </span>
                     <div className="ext-banner-actions">
                       {(belongsToAccountManager(activeViewingQuery, currentUser) ||
-                        currentUser.role === 'admin' ||
-                        currentUser.role === 'account_manager') && (
+                        currentUser.role === 'admin') && (
                         <>
                           <button
                             type="button"
@@ -2606,7 +2609,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     className={`remark-tab-btn ${activeRemarkTab === 'manager' ? 'remark-tab-btn--active' : ''}`}
                     onClick={() => setActiveRemarkTab('manager')}
                   >
-                    Manager {activeViewingQuery.managerDone ? '✓' : ''}
+                    Receiver {activeViewingQuery.managerDone ? '✓' : ''}
                   </button>
                   <button
                     type="button"
@@ -2667,7 +2670,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                               </div>
                             </div>
                           ) : (
-                            <div className="remark-timeline-empty">No manager remarks yet.</div>
+                            <div className="remark-timeline-empty">No receiver remarks yet.</div>
                           )}
                         </div>
 
@@ -2686,7 +2689,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                               rows={2}
                               value={newMgrRemarkText}
                               onChange={(e) => setNewMgrRemarkText(e.target.value)}
-                              placeholder="Add manager remark..."
+                              placeholder="Add receiver remark..."
                             />
                             <div className="remark-add-footer" style={{ justifyContent: 'space-between' }}>
                               <div>
@@ -3175,7 +3178,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     setAdminRemarkError('');
                   }}
                 >
-                  Manager ({adminRatingQuery.managerName})
+                  Receiver ({adminRatingQuery.managerName})
                 </button>
                 <button
                   type="button"

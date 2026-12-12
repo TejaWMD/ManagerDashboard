@@ -316,7 +316,7 @@ export function calculateAllManagersKpi(
 } {
   const stats = managers.map((mgr) => calculateManagerKpi(queries, mgr, options));
 
-  // Sort by Overall KPI Score (highest first), then Turnaround KPI, then avgRating, then earned points
+  // Sort by Overall KPI Score (highest first), then Turnaround KPI, then avgRating, then earned points, then name
   stats.sort((a, b) => {
     if (b.overallKpi !== a.overallKpi) return b.overallKpi - a.overallKpi;
     if (b.turnaroundKpi !== a.turnaroundKpi) return b.turnaroundKpi - a.turnaroundKpi;
@@ -324,7 +324,8 @@ export function calculateAllManagersKpi(
     const rateB = b.avgRating ?? 0;
     if (rateB !== rateA) return rateB - rateA;
     if (b.earnedPoints !== a.earnedPoints) return b.earnedPoints - a.earnedPoints;
-    return b.onTimeCount - a.onTimeCount;
+    if (b.onTimeCount !== a.onTimeCount) return b.onTimeCount - a.onTimeCount;
+    return a.manager.name.localeCompare(b.manager.name);
   });
 
   const validRatings = stats

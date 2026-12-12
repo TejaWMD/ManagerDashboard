@@ -473,6 +473,43 @@ export function sortQueriesByStatusAndTimestamp(
 export const URGENT_REMINDER_INTERVAL_MS = 10 * 60 * 1000; // 10 minutes (600,000 ms)
 export const URGENT_MANAGER_REMARK_WINDOW_MS = 60 * 60 * 1000; // 1 hour (3,600,000 ms)
 
+export function isAdminOrSuperadmin(
+  user: Pick<UserAccount, 'role'> & { roleLabel?: string }
+): boolean {
+  if (!user) return false;
+  const role = (user.role || '').trim().toLowerCase();
+  const label = (user.roleLabel || '').trim().toLowerCase();
+  return (
+    role === 'admin' ||
+    role === 'superadmin' ||
+    label === 'admin' ||
+    label === 'superadmin'
+  );
+}
+
+export function isReceiverRemark(remark: QueryRemark, query?: Query): boolean {
+  if (!remark) return false;
+  if (remark.type === 'manager') return true;
+  if (remark.type === 'sender') return false;
+  if (query && remark.authorId && query.managerId) {
+    return remark.authorId.trim().toLowerCase() === query.managerId.trim().toLowerCase();
+  }
+  return remark.authorRole === 'manager';
+}
+
+export function isSenderRemark(remark: QueryRemark, query?: Query): boolean {
+  if (!remark) return false;
+  if (remark.type === 'sender') return true;
+  if (remark.type === 'manager') return false;
+  if (query && remark.authorId && query.accountManagerId) {
+    return (
+      remark.authorId.trim().toLowerCase() ===
+      query.accountManagerId.trim().toLowerCase()
+    );
+  }
+  return remark.authorRole === 'account_manager';
+}
+
 export function hasManagerRemark(query: Query): boolean {
   if (!query) return false;
   if ((query.managerRemark || '').trim() || (query.managerRemarkTitle || '').trim()) {
@@ -487,7 +524,7 @@ export function hasManagerRemark(query: Query): boolean {
   }
   if (
     Array.isArray(query.remarks) &&
-    query.remarks.some((r) => r.type === 'manager' || r.authorRole === 'manager')
+    query.remarks.some((r) => isReceiverRemark(r, query))
   ) {
     return true;
   }
@@ -516,11 +553,9 @@ export function getFirstManagerRemarkTimestampMs(query: Query): number | null {
   if (typeof query.firstManagerRemarkAtMs === 'number' && query.firstManagerRemarkAtMs > 0) {
     return query.firstManagerRemarkAtMs;
   }
-  // Check remarks log for the earliest remark of type 'manager'
+  // Check remarks log for the earliest remark of type 'manager' (receiver)
   if (Array.isArray(query.remarks) && query.remarks.length > 0) {
-    const mgrRemarks = query.remarks.filter(
-      (r) => r.type === 'manager' || r.authorRole === 'manager'
-    );
+    const mgrRemarks = query.remarks.filter((r) => isReceiverRemark(r, query));
     if (mgrRemarks.length > 0) {
       const timestamps = mgrRemarks
         .map((r) => r.createdAtMs || parseDateToMs(r.createdAt) || 0)
@@ -684,10 +719,7 @@ export function isQueryRelevantToUser(
   user: Pick<UserAccount, 'id' | 'email' | 'role'>
 ): boolean {
   if (user.role === 'admin') return true;
-  if (user.role === 'account_manager') {
-    return belongsToAccountManager(query, user) || isUserCcOnQuery(query, user);
-  }
-  if (user.role === 'manager') {
+  if (user.role === 'account_manager' || user.role === 'manager') {
     return (
       belongsToManager(query, user) ||
       belongsToAccountManager(query, user) ||

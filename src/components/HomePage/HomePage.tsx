@@ -3,6 +3,7 @@ import {
   belongsToAccountManager,
   belongsToManager,
   getLinkedAppointmentForQuery,
+  isAdminOrSuperadmin,
   Query,
   isQueryDelayed,
   isQueryDone,
@@ -70,8 +71,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenCreateQueryForAppointment,
 }) => {
   const userList = users && users.length > 0 ? users : AUTHORIZED_USERS;
-  const senders = useMemo(
-    () => userList.filter((u) => u.role === 'account_manager' || u.role === 'manager'),
+  const allSenders = useMemo(() => userList, [userList]);
+  const allReceivers = useMemo(() => userList, [userList]);
+  const kpiEligibleUsers = useMemo(
+    () => userList.filter((u) => !isAdminOrSuperadmin(u)),
     [userList]
   );
   const accountManagers = useMemo(
@@ -82,6 +85,18 @@ export const HomePage: React.FC<HomePageProps> = ({
     () => userList.filter((u) => u.role === 'manager'),
     [userList]
   );
+
+  const formatUserFilterLabel = (u: UserAccount): string => {
+    const tag =
+      u.role === 'manager'
+        ? 'Mgr'
+        : u.role === 'account_manager'
+        ? u.roleLabel && u.roleLabel !== 'Account Manager'
+          ? u.roleLabel
+          : 'AM'
+        : u.roleLabel || 'Admin';
+    return `${u.name} (${tag})`;
+  };
 
   // Live clock so delay / SLA calculations stay accurate in real time
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -175,7 +190,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       setIsGeneratingPdf(true);
       await generateWeeklyManagerReportPdf({
         queries,
-        managers,
+        managers: kpiEligibleUsers,
         adminUser: currentUser,
         nowMs,
         timeWindow: selectedWindow,
@@ -190,31 +205,21 @@ export const HomePage: React.FC<HomePageProps> = ({
     }
   };
 
-  const selectedAmObj = senders.find(
+  const selectedAmObj = allSenders.find(
     (am) => am.id === selectedAccountManagerId
   );
-  const selectedManagerObj = managers.find((m) => m.id === selectedManagerId);
+  const selectedManagerObj = allReceivers.find((m) => m.id === selectedManagerId);
 
   // Filter queries based on user role and active dropdown filters
   const scopedQueries = useMemo(() => {
     const filtered = queries.filter((c) => {
-      if (currentUser.role === 'account_manager') {
-        if (!belongsToAccountManager(c, currentUser)) return false;
-        if (selectedManagerId !== 'ALL' && selectedManagerObj) {
-          return belongsToManager(c, selectedManagerObj);
-        }
-        return true;
+      if (currentUser.role !== 'admin') {
+        const isInvolved =
+          belongsToAccountManager(c, currentUser) ||
+          belongsToManager(c, currentUser);
+        if (!isInvolved) return false;
       }
 
-      if (currentUser.role === 'manager') {
-        if (!belongsToManager(c, currentUser)) return false;
-        if (selectedAccountManagerId !== 'ALL' && selectedAmObj) {
-          return belongsToAccountManager(c, selectedAmObj);
-        }
-        return true;
-      }
-
-      // Admin role
       if (selectedAccountManagerId !== 'ALL' && selectedAmObj) {
         if (!belongsToAccountManager(c, selectedAmObj)) return false;
       }
@@ -277,38 +282,36 @@ export const HomePage: React.FC<HomePageProps> = ({
   const onTimePct = totalCount > 0 ? Math.round((onTimeCount / totalCount) * 100) : 100;
 
   const totalCardLabel =
-    currentUser.role === 'account_manager'
-      ? 'Created'
-      : currentUser.role === 'manager'
-        ? 'Received'
-        : 'Total';
+    currentUser.role === 'admin' ? 'Total' : 'My Queries';
 
   // Team breakdown metrics
   const baseRoleQueries = useMemo(() => {
     return queries.filter((c) => {
       if (currentUser.role === 'account_manager') {
-        return belongsToAccountManager(c, currentUser);
+        return (
+          belongsToAccountManager(c, currentUser) ||
+          belongsToManager(c, currentUser)
+        );
       }
       if (currentUser.role === 'manager' && teamTab === 'account_managers') {
-        return belongsToManager(c, currentUser);
+        return (
+          belongsToManager(c, currentUser) ||
+          belongsToAccountManager(c, currentUser)
+        );
       }
       return true;
     });
   }, [queries, currentUser, teamTab]);
 
   const targetPeopleList = useMemo(() => {
-    if (currentUser.role === 'account_manager') {
-      return managers;
-    }
     return teamTab === 'managers' ? managers : accountManagers;
-  }, [currentUser.role, managers, accountManagers, teamTab]);
+  }, [managers, accountManagers, teamTab]);
 
   const teamStats = useMemo(() => {
     return targetPeopleList.map((person) => {
       const personQueries = baseRoleQueries.filter((c) =>
-        person.role === 'manager'
-          ? belongsToManager(c, person)
-          : belongsToAccountManager(c, person)
+        belongsToManager(c, person) ||
+        (person.role === 'account_manager' && belongsToAccountManager(c, person))
       );
       const total = personQueries.length;
       const done = personQueries.filter((c) => isQueryDone(c)).length;
@@ -398,50 +401,45 @@ export const HomePage: React.FC<HomePageProps> = ({
             </button>
           )}
 
-          {(currentUser.role === 'manager' || currentUser.role === 'admin') && (
-            <div className="hero-filter-item">
-              <label htmlFor="home-am-select" className="hero-filter-label">
-                From
-              </label>
-              <select
-                id="home-am-select"
-                aria-label="Filter by Sender"
-                className="admin-manager-select"
-                value={selectedAccountManagerId}
-                onChange={(e) => setSelectedAccountManagerId(e.target.value)}
-              >
-                <option value="ALL">All Senders</option>
-                {senders.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.role === 'manager' ? 'Mgr' : 'AM'})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="hero-filter-item">
+            <label htmlFor="home-am-select" className="hero-filter-label">
+              From
+            </label>
+            <select
+              id="home-am-select"
+              aria-label="Filter by Sender"
+              className="admin-manager-select"
+              value={selectedAccountManagerId}
+              onChange={(e) => setSelectedAccountManagerId(e.target.value)}
+            >
+              <option value="ALL">All Senders</option>
+              {allSenders.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {formatUserFilterLabel(s)}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          {(currentUser.role === 'account_manager' ||
-            currentUser.role === 'admin') && (
-              <div className="hero-filter-item">
-                <label htmlFor="home-mgr-select" className="hero-filter-label">
-                  Manager
-                </label>
-                <select
-                  id="home-mgr-select"
-                  aria-label="Filter by Manager"
-                  className="admin-manager-select"
-                  value={selectedManagerId}
-                  onChange={(e) => setSelectedManagerId(e.target.value)}
-                >
-                  <option value="ALL">All Managers</option>
-                  {managers.map((mgr) => (
-                    <option key={mgr.id} value={mgr.id}>
-                      {mgr.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+          <div className="hero-filter-item">
+            <label htmlFor="home-mgr-select" className="hero-filter-label">
+              To
+            </label>
+            <select
+              id="home-mgr-select"
+              aria-label="Filter by Receiver"
+              className="admin-manager-select"
+              value={selectedManagerId}
+              onChange={(e) => setSelectedManagerId(e.target.value)}
+            >
+              <option value="ALL">All Receivers</option>
+              {allReceivers.map((rec) => (
+                <option key={rec.id} value={rec.id}>
+                  {formatUserFilterLabel(rec)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <button
@@ -624,35 +622,29 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="chart-card">
           <div className="chart-card-header">
             <h2 className="chart-card-title">
-              {currentUser.role === 'account_manager'
-                ? 'Manager Metrics'
-                : teamTab === 'managers'
-                  ? 'Peer Managers'
-                  : 'Account Managers'}
+              {teamTab === 'managers' ? 'Managers' : 'Account Mgrs & SE'}
             </h2>
 
-            {(currentUser.role === 'admin' || currentUser.role === 'manager') && (
-              <div className="chart-mini-tabs">
-                <button
-                  type="button"
-                  className={`chart-mini-tab ${teamTab === 'managers' ? 'chart-mini-tab--active' : ''
-                    }`}
-                  onClick={() => setTeamTab('managers')}
-                >
-                  Managers
-                </button>
-                <button
-                  type="button"
-                  className={`chart-mini-tab ${teamTab === 'account_managers'
-                      ? 'chart-mini-tab--active'
-                      : ''
-                    }`}
-                  onClick={() => setTeamTab('account_managers')}
-                >
-                  AMs
-                </button>
-              </div>
-            )}
+            <div className="chart-mini-tabs">
+              <button
+                type="button"
+                className={`chart-mini-tab ${teamTab === 'managers' ? 'chart-mini-tab--active' : ''
+                  }`}
+                onClick={() => setTeamTab('managers')}
+              >
+                Managers
+              </button>
+              <button
+                type="button"
+                className={`chart-mini-tab ${teamTab === 'account_managers'
+                    ? 'chart-mini-tab--active'
+                    : ''
+                  }`}
+                onClick={() => setTeamTab('account_managers')}
+              >
+                AM / SE
+              </button>
+            </div>
           </div>
 
           <div className="team-bars-container">

@@ -138,14 +138,14 @@ export function formatNotificationContent(
 
     case 'MANAGER_REMARK':
       return {
-        title: `💬 Manager Remark: ${query.queryId}`,
-        body: `Manager ${actor.name}: "${(remarkText || query.managerRemarkTitle || query.managerRemark).slice(0, 90)}"`,
+        title: `💬 Receiver Remark: ${query.queryId}`,
+        body: `${actorRoleLabel} ${actor.name}: "${(remarkText || query.managerRemarkTitle || query.managerRemark).slice(0, 90)}"`,
       };
 
     case 'MANAGER_DONE':
       return {
-        title: `✅ Manager Checked Done: ${query.queryId}`,
-        body: `Manager ${actor.name} marked ${query.queryId} as Done. Pending sender verification.`,
+        title: `✅ Receiver Checked Done: ${query.queryId}`,
+        body: `${actorRoleLabel} ${actor.name} marked ${query.queryId} as Done. Pending sender verification.`,
       };
 
     case 'AM_REMARK':
@@ -163,13 +163,13 @@ export function formatNotificationContent(
     case 'QUERY_DELAYED':
       return {
         title: `⚠️ Query Delayed: ${query.queryId}`,
-        body: `${query.queryId} has passed its target completion deadline with no manager completion. Assigned to ${query.managerName}.`,
+        body: `${query.queryId} has passed its target completion deadline without completion. Assigned to ${query.managerName}.`,
       };
 
     case 'EXTENSION_REQUESTED':
       return {
         title: `⏳ Extension Requested: ${query.queryId}`,
-        body: `Manager ${actor.name} requested completion date extension to ${formatDateTime(query.extensionProposedDueAt) || 'new date'}: "${(query.extensionReason || '').slice(0, 80)}"`,
+        body: `${actorRoleLabel} ${actor.name} requested completion date extension to ${formatDateTime(query.extensionProposedDueAt) || 'new date'}: "${(query.extensionReason || '').slice(0, 80)}"`,
       };
 
     case 'EXTENSION_APPROVED':
@@ -197,9 +197,9 @@ export function formatNotificationContent(
         ? 'Query is completed'
         : !query.managerDone
         ? isRemarkMissing
-          ? `⚠️ Overdue: Manager ${query.managerName} has NOT provided any remark within 1 hour!`
-          : `Awaiting Manager ${query.managerName} resolution`
-        : `Manager marked done, awaiting Sender ${query.accountManagerName} verification`;
+          ? `⚠️ Overdue: ${query.managerName} has NOT provided any remark within 1 hour!`
+          : `Awaiting ${query.managerName} resolution`
+        : `Receiver marked done, awaiting Sender ${query.accountManagerName} verification`;
       return {
         title: !isCompleted && isRemarkMissing
           ? `🚨 URGENT Warning (No Remark >1h): ${query.queryId}`

@@ -476,7 +476,13 @@
   color: #0369a1;
 }
 
-.person-role-tag--admin {
+.person-role-tag--se {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.person-role-tag--admin,
+.person-role-tag--superadmin {
   background: rgba(214, 116, 43, 0.14);
   color: var(--c-orange, #d6742b);
 }

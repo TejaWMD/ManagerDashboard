@@ -187,9 +187,9 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
       })
       .map((q) => {
         const isSender = belongsToAccountManager(q, targetUser);
-        const roleInQuery: 'Sender' | 'Receiving Manager' = isSender
+        const roleInQuery: 'Sender' | 'Receiver' = isSender
           ? 'Sender'
-          : 'Receiving Manager';
+          : 'Receiver';
         const receiverBreakdown = calculateReceiverOverallRating(q, nowMs);
         const senderBreakdown = calculateSenderOverallRating(q, nowMs);
 
@@ -488,7 +488,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
                   </p>
                 ) : (
                   selectedUserQueries.map(({ query, roleInQuery, receiverBreakdown, senderBreakdown }) => {
-                    const isReceiver = roleInQuery === 'Receiving Manager';
+                    const isReceiver = roleInQuery === 'Receiver';
                     const activeBreakdown = isReceiver ? receiverBreakdown : senderBreakdown;
 
                     return (
@@ -633,7 +633,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
               <div className="modal-title-group">
                 <span className="modal-badge">Admin Performance Rating</span>
                 <h3 className="modal-heading">
-                  Rate {editingQuery.targetRole === 'receiver' ? 'Receiving Manager' : 'Sender'} on{' '}
+                  Rate {editingQuery.targetRole === 'receiver' ? 'Receiver' : 'Sender'} on{' '}
                   {editingQuery.query.queryId}
                 </h3>
               </div>

@@ -81,6 +81,64 @@
   gap: 0.5rem;
 }
 
+.kpi-pagination-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(242, 188, 108, 0.32);
+  border-radius: 9999px;
+  padding: 0.16rem 0.24rem;
+}
+
+.kpi-page-arrow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(24px, 3vh, 30px);
+  height: clamp(24px, 3vh, 30px);
+  border: none;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.kpi-page-arrow-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.kpi-page-arrow-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #f2bc6c 0%, var(--c-orange, #d6742b) 100%);
+  color: #251a0a;
+  transform: scale(1.06);
+  box-shadow: 0 2px 8px rgba(214, 116, 43, 0.4);
+}
+
+.kpi-page-arrow-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.kpi-page-arrow-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.kpi-page-indicator {
+  font-size: clamp(0.68rem, 1.25vh, 0.78rem);
+  font-weight: 800;
+  color: #f8fafc;
+  padding: 0 0.35rem;
+  min-width: 2.4rem;
+  text-align: center;
+  white-space: nowrap;
+  user-select: none;
+}
+
 .kpi-page-heading {
   font-size: clamp(1.05rem, 2vh, 1.35rem);
   font-weight: 800;
@@ -224,7 +282,7 @@
 }
 
 /* ==========================================================================
-   2. Card grid: 7 Manager cards (4 top row, 3 bottom row)
+   2. Card grid: Fixed 4x2 grid (8 cards per page, identical card sizing on partial pages)
    ========================================================================== */
 .kpi-five-cards-grid {
   flex: 1 1 0;
@@ -238,7 +296,7 @@
 
 .kpi-managers-row {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: var(--card-gap);
   min-height: 0;
@@ -247,15 +305,8 @@
   overflow: hidden;
 }
 
-/* Managers layout: 8 managers form a balanced 4x2 grid (each spans 3 of 12 columns) */
 .kpi-managers-row > * {
-  grid-column: span 3;
-}
-
-/* Fallback for 7 managers: 4 on top (span 3), 3 on bottom (span 4) */
-.kpi-managers-row > :first-child:nth-last-child(7) ~ :nth-child(n+5),
-.kpi-managers-row > :first-child:nth-last-child(7):nth-child(n+5) {
-  grid-column: span 4;
+  grid-column: span 1;
 }
 
 /* Base bubbly card */
@@ -1425,12 +1476,6 @@
     grid-column: auto !important;
     min-height: 230px;
   }
-  .kpi-managers-row > :last-child:nth-child(odd) {
-    grid-column: 1 / -1 !important;
-    max-width: 520px;
-    margin: 0 auto;
-    width: 100%;
-  }
   .mgr-footer-counts,
   .mgr-role-text,
   .comp-pts-sub,
@@ -1481,6 +1526,18 @@
   .kpi-header-left {
     order: 1 !important;
     flex: 1 1 auto !important;
+    flex-wrap: wrap !important;
+    gap: 0.45rem !important;
+  }
+  .kpi-pagination-bar {
+    padding: 0.12rem 0.2rem !important;
+  }
+  .kpi-page-arrow-btn {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .kpi-page-indicator {
+    font-size: 0.76rem !important;
   }
   .kpi-refresh-btn {
     order: 2 !important;

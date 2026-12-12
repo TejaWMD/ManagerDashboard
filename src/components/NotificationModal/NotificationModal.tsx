@@ -262,9 +262,10 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
             <ul style={{ margin: '0.4rem 0 0 1.2rem', padding: 0, fontSize: '0.8rem', lineHeight: '1.45' }}>
               {currentUser.role === 'account_manager' && (
                 <>
-                  <li>Notified when the manager submits a solution remark</li>
-                  <li>Notified when the manager marks a query Done</li>
-                  <li>Notified on 24-hour urgent query reminders and SLA delay breaches</li>
+                  <li>Notified immediately when a new query or <strong>🚨 URGENT Query</strong> is assigned to you</li>
+                  <li>Notified when the receiver submits a solution remark or marks a query Done</li>
+                  <li>Notified when the sender adds remarks or verifies completion</li>
+                  <li>Notified on urgent query reminders and SLA delay breaches</li>
                 </>
               )}
               {currentUser.role === 'manager' && (
