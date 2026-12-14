@@ -214,7 +214,7 @@ export const AUTHORIZED_USERS: UserAccount[] = [
     password: '',
     role: 'admin',
     roleLabel: 'Admin',
-    avatarInitials: 'MN',
+    avatarInitials: 'MM',
     phone: '+601157350949',
   },
   {

@@ -25,6 +25,13 @@ VALUES
   ('am-1', 'Shakti', 'wmdklshakti@gmail.com', 'account_manager', 'Account Manager', 'SK', '+60194167570'),
   ('am-2', 'Kavita', 'wmdklkavita@gmail.com', 'account_manager', 'Account Manager', 'KV', NULL),
   ('am-3', 'Linda', 'wmdkllinda@gmail.com', 'account_manager', 'Account Manager', 'LD', NULL),
+  ('mgr-13', 'Malik', 'wmdmalik@gmail.com', 'account_manager', 'SE', 'ML', NULL),
+  ('am-4', 'Wan', 'wmdwan@gmail.com', 'account_manager', 'SE', 'WN', NULL),
+  ('am-5', 'Winnie', 'wmdwinnie@gmail.com', 'account_manager', 'SE', 'WI', NULL),
+  ('am-6', 'Lyna', 'wmdlyna@gmail.com', 'account_manager', 'SE', 'LY', NULL),
+  ('am-7', 'Khairul', 'wmdkhairul@gmail.com', 'account_manager', 'SE', 'KH', NULL),
+  ('am-8', 'Erie', 'wmderie@gmail.com', 'account_manager', 'SE', 'ER', NULL),
+  ('am-10', 'Hamka', 'wmdhamka@gmail.com', 'account_manager', 'SE', 'HM', NULL),
   ('mgr-1', 'Muugaa', 'cs4@malayanfood.com', 'manager', 'Manager', 'MG', '+601940017570'),
   ('mgr-2', 'Awi', 'cs3@malayanfood.com', 'manager', 'Manager', 'AW', NULL),
   ('mgr-3', 'Jay', 'wmgjay09@gmail.com', 'manager', 'Manager', 'JY', NULL),
@@ -33,8 +40,10 @@ VALUES
   ('mgr-6', 'Usha', 'wmdusha@gmail.com', 'manager', 'Manager', 'US', NULL),
   ('mgr-7', 'Muttha', 'wmgmuttha@gmail.com', 'manager', 'Manager', 'MT', NULL),
   ('mgr-8', 'Jay (HR)', 'wmgjay@gmail.com', 'manager', 'Manager', 'JH', NULL),
-  ('adm-1', 'Mr Mani', 'admin1@gmail.com', 'admin', 'Admin', 'MN', '+601157350949'),
-  ('adm-2', 'Teja', 'wmgteja@gmail.com', 'admin', 'Admin', 'TJ', NULL)
+  ('mgr-9', 'Kirthi', 'wmdkirthi@gmail.com', 'manager', 'Manager', 'KT', NULL),
+  ('mgr-10', 'Nanthini', 'wmdnanthini@gmail.com', 'manager', 'Manager', 'NT', NULL),
+  ('adm-1', 'Mr Mani', 'admin1@gmail.com', 'admin', 'Admin', 'MM', '+601157350949'),
+  ('adm-2', 'Teja', 'wmgteja@gmail.com', 'admin', 'Superadmin', 'TJ', NULL)
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
   email = EXCLUDED.email,

@@ -1001,7 +1001,9 @@ export async function ensureUsersSeededInDb(extraUser?: UserAccount | null): Pro
       avatar_initials: u.avatarInitials,
       phone: u.phone || null,
     }));
-    const { error } = await supabase.from('users').upsert(userRows, { onConflict: 'id' });
+    const { error } = await supabase
+      .from('users')
+      .upsert(userRows, { onConflict: 'id', ignoreDuplicates: true });
     if (error && error.message.includes('phone')) {
       const fallbackRows = mergedUsers.map((u) => ({
         id: u.id,
@@ -1011,7 +1013,9 @@ export async function ensureUsersSeededInDb(extraUser?: UserAccount | null): Pro
         role_label: u.roleLabel,
         avatar_initials: u.avatarInitials,
       }));
-      await supabase.from('users').upsert(fallbackRows, { onConflict: 'id' });
+      await supabase
+        .from('users')
+        .upsert(fallbackRows, { onConflict: 'id', ignoreDuplicates: true });
     }
     hasSeededUsersInSession = true;
     try {
