@@ -94,16 +94,6 @@ export const AUTHORIZED_USERS: UserAccount[] = [
     phone: '',
   },
   {
-    id: 'am-9',
-    name: 'Helen',
-    email: 'wmdhelen@gmail.com',
-    password: '',
-    role: 'account_manager',
-    roleLabel: 'SE',
-    avatarInitials: 'HL',
-    phone: '',
-  },
-  {
     id: 'am-10',
     name: 'Hamka',
     email: 'wmdhamka@gmail.com',
