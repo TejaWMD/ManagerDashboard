@@ -42,6 +42,7 @@ VALUES
   ('mgr-8', 'Jay (HR)', 'wmgjay@gmail.com', 'manager', 'Manager', 'JH', NULL),
   ('mgr-9', 'Kirthi', 'wmdkirthi@gmail.com', 'manager', 'Manager', 'KT', NULL),
   ('mgr-10', 'Nanthini', 'wmdnanthini@gmail.com', 'manager', 'Manager', 'NT', NULL),
+  ('mgr-16', 'Nethra', 'wmdnethra@gmail.com', 'manager', 'Manager', 'NR', NULL),
   ('adm-1', 'Mr Mani', 'admin1@gmail.com', 'admin', 'Admin', 'MM', '+601157350949'),
   ('adm-2', 'Teja', 'wmgteja@gmail.com', 'admin', 'Superadmin', 'TJ', NULL)
 ON CONFLICT (id) DO UPDATE SET

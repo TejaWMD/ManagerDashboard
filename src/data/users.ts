@@ -205,6 +205,16 @@ export const AUTHORIZED_USERS: UserAccount[] = [
     avatarInitials: 'NT',
     phone: '',
   },
+  {
+    id: 'mgr-16',
+    name: 'Nethra',
+    email: 'wmdnethra@gmail.com',
+    password: '',
+    role: 'manager',
+    roleLabel: 'Manager',
+    avatarInitials: 'NR',
+    phone: '',
+  },
 
   // Admins
   {
