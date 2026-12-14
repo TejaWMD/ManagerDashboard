@@ -179,17 +179,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     return others.length > 0 ? others : receivers;
   }, [currentUser.id, receivers]);
 
-  const formatUserOptionLabel = (u: UserAccount): string => {
-    const badge =
-      u.role === 'manager'
-        ? 'Mgr'
-        : u.role === 'account_manager'
-        ? u.roleLabel && u.roleLabel !== 'Account Manager'
-          ? u.roleLabel
-          : 'AM'
-        : u.roleLabel || 'Admin';
-    return `${u.name} (${badge})`;
-  };
+  const formatUserOptionLabel = (u: UserAccount): string => u.name;
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -1234,18 +1224,6 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     });
   };
 
-  const getSenderRoleBadge = (senderId: string) => {
-    const userMatch = userList.find((u) => u.id === senderId);
-    if (!userMatch) return null;
-    if (userMatch.role === 'manager') return 'Mgr';
-    if (userMatch.role === 'account_manager') {
-      return userMatch.roleLabel && userMatch.roleLabel !== 'Account Manager'
-        ? userMatch.roleLabel
-        : 'AM';
-    }
-    return userMatch.roleLabel || 'Admin';
-  };
-
   const canAddQuery =
     currentUser.role === 'account_manager' ||
     currentUser.role === 'manager' ||
@@ -1559,7 +1537,6 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                 const senderCannotCheckYet = !item.managerDone && !item.accountManagerDone;
                 const isSenderCheckboxDisabled =
                   !isSender || isRowSaving || senderCannotCheckYet || completed || item.accountManagerDone;
-                const senderRoleBadge = getSenderRoleBadge(item.accountManagerId);
 
                 const rowStateClass = completed
                   ? 'row-completed'
@@ -1644,11 +1621,6 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     <td className="td-person">
                       <div className="person-cell-wrapper">
                         <span>{item.accountManagerName}</span>
-                        {senderRoleBadge && (
-                          <span className={`person-role-tag person-role-tag--${senderRoleBadge.toLowerCase()}`}>
-                            {senderRoleBadge}
-                          </span>
-                        )}
                       </div>
                     </td>
 
@@ -1656,14 +1628,6 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     <td className="td-person">
                       <div className="person-cell-wrapper">
                         <span>{item.managerName}</span>
-                        {(() => {
-                          const recRoleBadge = getSenderRoleBadge(item.managerId);
-                          return recRoleBadge ? (
-                            <span className={`person-role-tag person-role-tag--${recRoleBadge.toLowerCase()}`}>
-                              {recRoleBadge}
-                            </span>
-                          ) : null;
-                        })()}
                         {isAssignedManager && <span className="person-self-tag">(You)</span>}
                       </div>
                     </td>
@@ -1999,7 +1963,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     .filter((u) => !selectedCcUserIds.includes(u.id))
                     .map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.name} ({u.role === 'manager' ? 'Mgr' : u.role === 'account_manager' ? (u.roleLabel && u.roleLabel !== 'Account Manager' ? u.roleLabel : 'AM') : 'Admin'})
+                        {u.name}
                       </option>
                     ))}
                 </select>

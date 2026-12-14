@@ -294,9 +294,6 @@ export const KPIPage: React.FC<KPIPageProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="mgr-role-text">
-                        {stat.manager.roleLabel || 'Team Member'}
-                      </span>
                     </div>
                   </div>
 

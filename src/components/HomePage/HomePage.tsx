@@ -86,17 +86,7 @@ export const HomePage: React.FC<HomePageProps> = ({
     [userList]
   );
 
-  const formatUserFilterLabel = (u: UserAccount): string => {
-    const tag =
-      u.role === 'manager'
-        ? 'Mgr'
-        : u.role === 'account_manager'
-        ? u.roleLabel && u.roleLabel !== 'Account Manager'
-          ? u.roleLabel
-          : 'AM'
-        : u.roleLabel || 'Admin';
-    return `${u.name} (${tag})`;
-  };
+  const formatUserFilterLabel = (u: UserAccount): string => u.name;
 
   // Live clock so delay / SLA calculations stay accurate in real time
   const [nowMs, setNowMs] = useState<number>(() => Date.now());

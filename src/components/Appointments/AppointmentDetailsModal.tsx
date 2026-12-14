@@ -266,13 +266,6 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                           <span className="apt-attendee-badge-name">
                             {att.name} {att.id === currentUser.id ? '(You)' : ''}
                           </span>
-                          <span className="apt-attendee-badge-role">
-                            {att.role === 'manager'
-                              ? 'Manager'
-                              : att.role === 'account_manager'
-                              ? 'Account Manager'
-                              : 'Admin'}
-                          </span>
                           <span
                             className={`apt-att-status-tag ${
                               isConfirmed

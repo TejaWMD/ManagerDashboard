@@ -230,8 +230,7 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
     const q = userSearchQuery.toLowerCase();
     return (
       u.name.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q) ||
-      u.roleLabel.toLowerCase().includes(q)
+      u.email.toLowerCase().includes(q)
     );
   });
 
@@ -467,7 +466,7 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
               <input
                 type="text"
                 className="apt-form-input apt-attendee-search"
-                placeholder="Search team member by name or role..."
+                placeholder="Search team member by name or email..."
                 value={userSearchQuery}
                 onChange={(e) => setUserSearchQuery(e.target.value)}
               />
@@ -496,9 +495,6 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
                     <div className="apt-attendee-info">
                       <div className="apt-attendee-name-row">
                         <span className="apt-attendee-name">{u.name}</span>
-                        <span className={`apt-role-tag apt-role-tag--${u.role}`}>
-                          {u.roleLabel}
-                        </span>
                         {selectedLinkedQuery && !isCurrentUserManager && u.id === receivingManagerId && (
                           <span
                             className="apt-role-tag apt-role-tag--required"
