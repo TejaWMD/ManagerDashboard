@@ -3,6 +3,8 @@
    ========================================================================== */
 .query-page-container {
   flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   min-height: 0;
   height: auto;
   display: flex;
@@ -218,6 +220,9 @@
    ========================================================================== */
 .queries-table-card {
   flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 0;
   background: #ffffff;
   border-radius: var(--radius-lg, 14px);
@@ -230,35 +235,52 @@
 
 .queries-table-wrapper {
   flex: 1 1 auto;
-  min-height: 0;
-  max-height: calc(100dvh - 125px);
+  min-height: 280px;
+  max-height: calc(100dvh - 140px);
   width: 100%;
+  max-width: 100%;
   overflow-y: auto;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(193, 128, 54, 0.45) rgba(239, 237, 206, 0.4);
+  scrollbar-color: rgba(193, 128, 54, 0.5) rgba(239, 237, 206, 0.45);
+}
+
+.queries-table-wrapper::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.queries-table-wrapper::-webkit-scrollbar-track {
+  background: rgba(239, 237, 206, 0.4);
+}
+
+.queries-table-wrapper::-webkit-scrollbar-thumb {
+  background: rgba(193, 128, 54, 0.5);
+  border-radius: 999px;
 }
 
 .queries-table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  min-width: 980px;
+  min-width: 1120px;
 }
 
 .queries-table thead th {
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 20;
   text-align: left;
-  padding: 0.72rem 0.85rem;
-  font-size: 0.7rem;
+  padding: 0.78rem 0.9rem;
+  font-size: 0.72rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--c-russet, #844918);
   background: #faf8f2;
+  background-clip: padding-box;
   border-bottom: 2px solid rgba(193, 128, 54, 0.25);
   border-right: 1px solid rgba(239, 237, 206, 0.7);
   white-space: nowrap;
@@ -268,17 +290,18 @@
   border-right: none;
 }
 
-/* Sticky ID Column for easy horizontal scrolling on smaller screens */
+/* Sticky ID Column on desktop/wide screens only (avoids overlap on narrow phones) */
 .queries-table thead th.th-sticky-id,
 .queries-table tbody td.td-sticky-id {
   position: sticky;
   left: 0;
   z-index: 12;
+  background-clip: padding-box;
   border-right: 1.5px solid rgba(193, 128, 54, 0.24);
 }
 
 .queries-table thead th.th-sticky-id {
-  z-index: 15;
+  z-index: 30;
   background: #faf8f2;
 }
 
@@ -755,45 +778,191 @@
 }
 
 /* ==========================================================================
-   MOBILE & TABLET TABLE REFINEMENTS (<= 960px — KEEPS CLEAN TABLE FORMAT)
+   MOBILE & TABLET RESPONSIVE TABLE REFINEMENTS
    ========================================================================== */
 @media (max-width: 960px) {
   .query-page-header {
-    padding: 0.6rem 0.85rem;
-    border-radius: 12px;
+    padding: 0.75rem 0.95rem;
+    border-radius: 14px;
   }
 
   .query-page-title {
-    font-size: 1.1rem;
+    font-size: 1.2rem;
   }
 
   .header-company-logo-badge {
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
   }
 
   .queries-table-wrapper {
-    max-height: calc(100dvh - 110px);
+    max-height: calc(100dvh - 170px);
   }
 
   .queries-table {
-    min-width: 820px;
+    min-width: 1120px;
   }
 
   .queries-table thead th,
   .queries-table tbody td {
-    padding: 0.55rem 0.65rem;
-    font-size: 0.78rem;
+    padding: 0.72rem 0.85rem;
+    font-size: 0.84rem;
   }
 
   .td-query-text {
-    min-width: 165px;
-    max-width: 210px;
+    min-width: 210px;
+    max-width: 270px;
   }
 
   .td-remark {
-    min-width: 135px;
-    max-width: 180px;
+    min-width: 175px;
+    max-width: 230px;
+  }
+}
+
+@media (max-width: 768px) {
+  .query-page-container {
+    gap: 0.85rem;
+  }
+
+  .query-page-header {
+    padding: 0.9rem 1rem;
+    gap: 0.75rem;
+  }
+
+  .query-header-actions {
+    gap: 0.5rem;
+  }
+
+  .header-pill-btn,
+  .header-add-btn {
+    min-height: 42px;
+    padding: 0.5rem 0.95rem;
+    font-size: 0.88rem;
+  }
+
+  .query-filter-drawer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding-top: 0.85rem;
+  }
+
+  .filter-drawer-item label {
+    font-size: 0.74rem;
+  }
+
+  .filter-drawer-item select {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    font-size: 16px;
+  }
+
+  .filter-drawer-actions {
+    grid-column: 1 / -1;
+    gap: 0.6rem;
+  }
+
+  .filter-sort-btn,
+  .header-reset-btn {
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+
+  /* Keep genuine responsive table with clean vertical + horizontal scrolling */
+  .queries-table-card {
+    display: flex;
+    border-radius: 14px;
+  }
+
+  .queries-table-wrapper {
+    max-height: calc(100dvh - 205px);
+    min-height: 300px;
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .queries-table {
+    min-width: 1180px;
+  }
+
+  /* Unpin left column on narrow screens so scrolling columns never overlap or hide */
+  .queries-table tbody td.td-sticky-id {
+    position: static;
+    left: auto;
+    z-index: auto;
+    border-right: 1px solid rgba(239, 237, 206, 0.55);
+  }
+
+  .queries-table thead th.th-sticky-id {
+    position: sticky;
+    top: 0;
+    left: auto;
+    z-index: 20;
+    border-right: 1px solid rgba(239, 237, 206, 0.7);
+  }
+
+  .queries-table thead th {
+    padding: 0.82rem 0.9rem;
+    font-size: 0.74rem;
+  }
+
+  .queries-table tbody td {
+    padding: 0.82rem 0.9rem;
+    font-size: 0.86rem;
+  }
+
+  .query-body-text {
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+
+  .remark-value {
+    font-size: 0.84rem;
+    line-height: 1.4;
+  }
+
+  .td-timestamp {
+    font-size: 0.8rem;
+  }
+
+  .check-button-label {
+    min-height: 38px;
+    padding: 0.35rem 0.72rem;
+    font-size: 0.82rem;
+    gap: 0.4rem;
+  }
+
+  .check-button-label input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+  }
+
+  .rating-badge,
+  .btn-rate-prompt,
+  .rating-badge--composite {
+    min-height: 36px;
+    padding: 0.32rem 0.65rem;
+    font-size: 0.8rem;
+  }
+
+  .archive-load-bar {
+    flex-wrap: wrap;
+    padding: 0.8rem 1rem;
+    font-size: 0.86rem;
+  }
+
+  .archive-load-btn {
+    min-height: 40px;
+    padding: 0.45rem 1rem;
+    font-size: 0.86rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .query-filter-drawer {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1882,33 +2051,141 @@
 
 @media (max-width: 640px) {
   .modal-backdrop {
-    padding: 0.4rem;
+    padding: 0.5rem;
     align-items: flex-end;
   }
 
   .modal-dialog {
     width: 100%;
     max-width: 100%;
-    padding: 0.9rem;
-    border-radius: 16px 16px 10px 10px;
-    max-height: 88dvh;
+    padding: 1rem;
+    border-radius: 20px 20px 14px 14px;
+    max-height: 92dvh;
+  }
+
+  .modal-header {
+    padding-bottom: 0.8rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .modal-header h3 {
+    font-size: 1.15rem;
+  }
+
+  .modal-sender-badge {
+    font-size: 0.84rem;
+  }
+
+  .modal-close-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 1.1rem;
   }
 
   .query-modal-top-grid {
     grid-template-columns: 1fr;
+    gap: 0.85rem;
   }
 
-  /* Prevent overlapping buttons in footer by using a clean 2-column grid on small screens */
+  .cp-form-group label {
+    font-size: 0.88rem;
+  }
+
+  .cp-form-group select,
+  .cp-form-group input[type='text'],
+  .cp-form-group input[type='datetime-local'],
+  .cp-form-group textarea,
+  .cc-user-select,
+  .remark-add-textarea,
+  .inline-edit-title-input,
+  .inline-edit-desc-textarea {
+    font-size: 16px;
+    min-height: 46px;
+    padding: 0.68rem 0.85rem;
+  }
+
+  .query-view-item-title {
+    font-size: 1.02rem;
+  }
+
+  .query-view-field-block--desc,
+  .remark-text {
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .remark-tab-btn {
+    min-height: 42px;
+    font-size: 0.88rem;
+  }
+
+  .btn-post-remark,
+  .btn-inline-edit,
+  .btn-inline-save,
+  .btn-inline-cancel,
+  .btn-attachment-action,
+  .btn-approve-ext,
+  .btn-decline-ext {
+    min-height: 40px;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.86rem;
+  }
+
+  .attachment-dropzone {
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.85rem;
+  }
+
+  .attachment-dropzone-cta {
+    font-size: 0.9rem;
+  }
+
+  .star-rating-picker-10 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .star-pick-btn-10 {
+    min-height: 44px;
+    font-size: 1.25rem;
+    padding: 0.35rem;
+  }
+
+  .admin-role-tab {
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+
+  .modal-actions {
+    flex-direction: column-reverse;
+    gap: 0.6rem;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .modal-actions > button {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.68rem 1rem;
+    font-size: 0.94rem;
+    justify-content: center;
+  }
+
+  /* Clean 2-column grid for multi-action Query Details footer */
   .modal-actions--compact {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
+    gap: 0.6rem;
   }
 
   .modal-actions--compact button {
     width: 100%;
-    padding: 0.55rem 0.5rem;
-    font-size: 0.78rem;
+    min-height: 46px;
+    padding: 0.65rem 0.75rem;
+    font-size: 0.9rem;
     text-align: center;
     justify-content: center;
   }
@@ -1924,6 +2201,7 @@
 
   .link-apt-controls {
     flex-wrap: wrap;
+    gap: 0.55rem;
   }
 
   .link-apt-controls .cc-user-select {
@@ -1933,5 +2211,6 @@
 
   .link-apt-controls button {
     flex: 1 1 auto;
+    min-height: 44px;
   }
 }

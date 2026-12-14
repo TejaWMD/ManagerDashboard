@@ -458,7 +458,7 @@ export const App: React.FC = () => {
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     setSyncToast({
-      message: 'Checking for deployment updates & syncing...',
+      message: 'Syncing...',
       type: 'info',
     });
 
@@ -507,7 +507,7 @@ export const App: React.FC = () => {
       setLastRefreshedAt(`${dateStr} ${hh}:${mm}:${ss}`);
 
       setSyncToast({
-        message: '✓ All portal data is up to date and in sync',
+        message: 'Up to date',
         type: 'success',
       });
       setTimeout(() => {
@@ -516,7 +516,7 @@ export const App: React.FC = () => {
     } catch (err: unknown) {
       console.warn('[Refresh] Sync warning:', err);
       setSyncToast({
-        message: '✓ Synced with local cache',
+        message: 'Synced (offline cache)',
         type: 'success',
       });
       setTimeout(() => {
@@ -1432,7 +1432,7 @@ export const App: React.FC = () => {
       broadcastQueryDelete(normId);
 
       setSyncToast({
-        message: `✓ Query ${normId} permanently deleted`,
+        message: `Deleted ${normId}`,
         type: 'success',
       });
       setTimeout(() => {
@@ -2710,7 +2710,7 @@ export const App: React.FC = () => {
       <div className={`app-body-column app-body-column--${activePage}`}>
         {dbTableMissing && (
           <div className="db-setup-banner" role="alert">
-            <span>Database tables not initialized.</span>
+            <span>Database setup required.</span>
             <div className="db-setup-banner-actions">
               <button
                 type="button"

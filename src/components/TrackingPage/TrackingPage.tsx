@@ -249,14 +249,14 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
     return (
       <div className="track-unauthorized-card">
         <div className="track-unauthorized-icon">🔒</div>
-        <h2>Admin Access Required</h2>
-        <p>This tracking dashboard is restricted to administrators only.</p>
+        <h2>Admin Only</h2>
+        <p>Restricted to administrators.</p>
         <button
           type="button"
           className="track-hero-action-btn"
           onClick={() => onNavigate('home')}
         >
-          Return to Home
+          Back to Home
         </button>
       </div>
     );
@@ -322,25 +322,23 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
       <section className="track-kpi-grid">
         <div className="track-kpi-card track-kpi-card--green">
           <div className="track-kpi-header">
-            <span className="track-kpi-label">Users Online</span>
+            <span className="track-kpi-label">Online</span>
             <div className="track-kpi-icon-bubble track-kpi-icon-bubble--green">🟢</div>
           </div>
           <div className="track-kpi-body">
             <span className="track-kpi-number">{onlineCount}</span>
             <span className="track-kpi-total">/ {users.length}</span>
           </div>
-          <span className="track-kpi-subtext">Currently active</span>
         </div>
 
         <div className="track-kpi-card track-kpi-card--gold">
           <div className="track-kpi-header">
-            <span className="track-kpi-label">Activities Today</span>
+            <span className="track-kpi-label">Today</span>
             <div className="track-kpi-icon-bubble track-kpi-icon-bubble--gold">⚡</div>
           </div>
           <div className="track-kpi-body">
             <span className="track-kpi-number">{todayActivitiesCount}</span>
           </div>
-          <span className="track-kpi-subtext">Logged since midnight</span>
         </div>
 
         <div className="track-kpi-card track-kpi-card--orange">
@@ -351,18 +349,16 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
           <div className="track-kpi-body">
             <span className="track-kpi-number">{pendingQueriesCount}</span>
           </div>
-          <span className="track-kpi-subtext">Pending resolution</span>
         </div>
 
         <div className="track-kpi-card track-kpi-card--russet">
           <div className="track-kpi-header">
-            <span className="track-kpi-label">Appointments</span>
+            <span className="track-kpi-label">Meetings</span>
             <div className="track-kpi-icon-bubble track-kpi-icon-bubble--russet">📅</div>
           </div>
           <div className="track-kpi-body">
             <span className="track-kpi-number">{appointments.length}</span>
           </div>
-          <span className="track-kpi-subtext">Total syncs</span>
         </div>
       </section>
 
@@ -373,9 +369,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
             <div className="track-panel-badge-icon">👥</div>
             <div>
               <h2 className="track-panel-title">Team Presence</h2>
-              <p className="track-panel-desc">
-                Click a member to filter their activity.
-              </p>
+              <p className="track-panel-desc">Tap a member to filter</p>
             </div>
           </div>
 
@@ -385,7 +379,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
               className="track-clear-user-pill"
               onClick={() => setSelectedUserId('all')}
             >
-              Show All Users
+              Show All
             </button>
           )}
         </div>
@@ -432,9 +426,12 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
                 <div className="track-user-card-bottom">
                   <div className="track-user-status-text">
                     <span className={`track-dot-indicator track-dot-indicator--${status}`}>
-                      {status === 'online' ? '● Online' : status === 'idle' ? '◑ Idle' : '○ Offline'}
+                      {status === 'online'
+                        ? '● Active Now'
+                        : status === 'idle'
+                        ? `◑ ${statusLabel}`
+                        : `○ ${statusLabel}`}
                     </span>
-                    <span className="track-status-ago">• {statusLabel}</span>
                   </div>
 
                   <div className="track-user-location-row">
@@ -459,9 +456,6 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
             <div className="track-panel-badge-icon">⚡</div>
             <div>
               <h2 className="track-panel-title">Activity Feed</h2>
-              <p className="track-panel-desc">
-                Live log of queries, meetings, and team actions.
-              </p>
             </div>
           </div>
 
@@ -487,7 +481,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
             </svg>
             <input
               type="text"
-              placeholder="Search by user, query ID, meeting or action details..."
+              placeholder="Search user, query ID, or action..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="track-search-input"
@@ -561,8 +555,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
         {visibleActivities.length === 0 ? (
           <div className="track-empty-feed">
             <div className="track-empty-icon">🔍</div>
-            <h3>No Activities Found</h3>
-            <p>No recent actions matched your filter.</p>
+            <h3>No matching activities</h3>
             {hasActiveFilters && (
               <button
                 type="button"
@@ -635,7 +628,6 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
 
                     {act.targetId && (
                       <div className="track-feed-card-footer">
-                        <span className="track-feed-footer-label">Referenced Item:</span>
                         <button
                           type="button"
                           className="track-feed-target-pill"
@@ -649,7 +641,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
                               onNavigate('home');
                             }
                           }}
-                          title={`Navigate to ${act.targetId}`}
+                          title={`Open ${act.targetId}`}
                         >
                           🔗 {act.targetId}
                           <svg
@@ -678,7 +670,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
                   className="track-load-more-btn"
                   onClick={() => setVisibleCount((prev) => prev + 40)}
                 >
-                  Load More Activities ({filteredActivities.length - visibleCount} remaining)
+                  Load More ({filteredActivities.length - visibleCount})
                 </button>
               </div>
             )}

@@ -384,11 +384,6 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
             <h3 className="apt-modal-title">
               {isEditMode ? 'Edit Appointment' : 'Book Appointment'}
             </h3>
-            <p className="apt-modal-subtitle">
-              {isEditMode
-                ? 'Update attendees, timing, or agenda.'
-                : 'Schedule a team sync.'}
-            </p>
           </div>
           <button
             type="button"
@@ -411,9 +406,9 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
           <div className="apt-form-group">
             <div className="apt-attendee-header">
               <label className="apt-form-label">
-                Attendees / Participants <span className="apt-required">*</span>
+                Attendees <span className="apt-required">*</span>
                 <span className="apt-selected-count-badge">
-                  {selectedUserIds.length} selected
+                  {selectedUserIds.length}
                 </span>
               </label>
 
@@ -512,16 +507,16 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Subject / Topic */}
+          {/* Row 2: Subject */}
           <div className="apt-form-group">
             <label htmlFor="apt-title-input" className="apt-form-label">
-              Subject / Topic <span className="apt-required">*</span>
+              Subject <span className="apt-required">*</span>
             </label>
             <input
               id="apt-title-input"
               type="text"
               className="apt-form-input"
-              placeholder="e.g. KL Distribution Route Delay, Product Launch Planning..."
+              placeholder="Meeting topic..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
@@ -597,10 +592,10 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
           <div className="apt-form-group">
             <label htmlFor="apt-location-input" className="apt-form-label">
               {meetingType === 'Online Call'
-                ? 'Meeting Link (Optional)'
+                ? 'Meeting Link'
                 : meetingType === 'Office/Desk'
-                ? 'Room / Desk Location (Optional)'
-                : 'Phone Number / WhatsApp (Optional)'}
+                ? 'Room / Desk'
+                : 'Phone / WhatsApp'}
             </label>
             <input
               id="apt-location-input"
@@ -608,39 +603,36 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
               className="apt-form-input"
               placeholder={
                 meetingType === 'Online Call'
-                  ? 'e.g. Google Meet, Microsoft Teams, or Zoom URL'
+                  ? 'Meet, Teams, or Zoom URL (optional)'
                   : meetingType === 'Office/Desk'
-                  ? 'e.g. Conference Room 3, Operations Desk B'
-                  : 'e.g. +60 19-416 7570'
+                  ? 'Room or desk (optional)'
+                  : 'Phone number (optional)'
               }
               value={meetingLocation}
               onChange={(e) => setMeetingLocation(e.target.value)}
             />
           </div>
 
-          {/* Row 6: Agenda / Discussion (MANDATORY) */}
+          {/* Row 6: Agenda (MANDATORY) */}
           <div className="apt-form-group">
             <label htmlFor="apt-agenda-textarea" className="apt-form-label">
-              Agenda &amp; Discussion Points <span className="apt-required">* Mandatory</span>
+              Agenda <span className="apt-required">*</span>
             </label>
             <textarea
               id="apt-agenda-textarea"
               className="apt-form-textarea"
-              rows={4}
-              placeholder="State the core issues, questions, and expected outcomes of this discussion (Required)..."
+              rows={3}
+              placeholder="Key points and expected outcomes..."
               value={agenda}
               onChange={(e) => setAgenda(e.target.value)}
               required
             />
-            <span className="apt-form-hint">
-              As per director policy, an agenda is required for all appointments.
-            </span>
           </div>
 
           {/* Row 7: Link Existing Query (Optional) */}
           <div className="apt-form-group">
             <label htmlFor="apt-query-select" className="apt-form-label">
-              Link to Existing Query <span className="apt-optional">(Optional)</span>
+              Link Query
             </label>
             <select
               id="apt-query-select"
@@ -718,7 +710,7 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
                     <line x1="12" y1="5" x2="12" y2="19" />
                     <line x1="5" y1="12" x2="19" y2="12" />
                   </svg>
-                  <span>{isEditMode ? 'Save Changes' : 'Send Appointment Request'}</span>
+                  <span>{isEditMode ? 'Save Changes' : 'Book Meeting'}</span>
                 </>
               )}
             </button>

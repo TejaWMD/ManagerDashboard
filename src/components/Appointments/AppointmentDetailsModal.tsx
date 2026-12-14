@@ -292,14 +292,11 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
             </div>
           </div>
 
-          {/* Section 3: Mandatory Agenda / Discussion */}
+          {/* Section 3: Agenda */}
           <div className="apt-details-section">
-            <div className="apt-details-agenda-header">
-              <span className="apt-details-label">Agenda &amp; Discussion Points</span>
-              <span className="apt-mandatory-tag">Mandatory</span>
-            </div>
+            <span className="apt-details-label">Agenda</span>
             <div className="apt-details-agenda-box">
-              {appointment.agenda || '(No agenda text provided)'}
+              {appointment.agenda || '—'}
             </div>
           </div>
 
@@ -325,7 +322,7 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                       onViewQuery(linkedQuery);
                     }}
                   >
-                    View Query Details &rarr;
+                    View Query &rarr;
                   </button>
                 )}
               </div>
@@ -384,11 +381,8 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                   <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
                 <div>
-                  <strong>Mandatory Cancellation Policy</strong>
-                  <p>
-                    Please ensure you have communicated with all attendees first. Enter your
-                    cancellation remark below to proceed with cancelling.
-                  </p>
+                  <strong>Cancel Meeting</strong>
+                  <p>Add a brief reason for attendees.</p>
                 </div>
               </div>
 
@@ -400,13 +394,13 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
 
               <div className="apt-form-group">
                 <label className="apt-form-label" htmlFor="apt-cancel-remark-input">
-                  Cancellation Remark <span className="apt-required">* Mandatory</span>
+                  Reason <span className="apt-required">*</span>
                 </label>
                 <textarea
                   id="apt-cancel-remark-input"
                   className="apt-form-textarea"
                   rows={3}
-                  placeholder="Explain why this appointment is being cancelled (e.g. Discussed with team; resolved in morning standup)..."
+                  placeholder="Reason for cancelling..."
                   value={cancellationRemark}
                   onChange={(e) => setCancellationRemark(e.target.value)}
                   autoFocus
@@ -428,7 +422,7 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                   className="apt-btn apt-btn--danger apt-btn--sm"
                   disabled={isCancelling}
                 >
-                  {isCancelling ? 'Cancelling...' : 'Confirm & Cancel Appointment'}
+                  {isCancelling ? 'Cancelling...' : 'Cancel Meeting'}
                 </button>
               </div>
             </form>
@@ -444,9 +438,9 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                 <div className="apt-already-accepted-pill">
                   <span className="apt-already-accepted-icon">✓</span>
                   <span>
-                    You accepted this meeting.
+                    Accepted
                     {hasMultipleAttendees && !allAccepted
-                      ? ` Awaiting ${totalAttendees - acceptedCount} other attendee(s).`
+                      ? ` • Waiting on ${totalAttendees - acceptedCount}`
                       : ''}
                   </span>
                 </div>
@@ -460,7 +454,7 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                  <span>Accept Meeting</span>
+                  <span>Accept</span>
                 </button>
               )}
 
@@ -496,7 +490,7 @@ export const AppointmentDetailsModal: React.FC<AppointmentDetailsModalProps> = (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                  <span>Accept Proposed Time</span>
+                  <span>Accept Time</span>
                 </button>
 
                 <button

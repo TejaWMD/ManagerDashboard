@@ -1829,22 +1829,22 @@ export const QueryPage: React.FC<QueryPageProps> = ({
               {sortedAndFilteredQueries.length === 0 && (
                 <tr>
                   <td colSpan={11} className="empty-queries-cell">
-                    No queries match your current filters.
+                    No matching queries.
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-
-          {hasMoreQueries && !isAllQueriesLoaded && (
-            <div className="archive-load-bar">
-              <span>Showing {queries.length} recent queries.</span>
-              <button type="button" className="archive-load-btn" onClick={onLoadAllQueries}>
-                Load All
-              </button>
-            </div>
-          )}
         </div>
+
+        {hasMoreQueries && !isAllQueriesLoaded && (
+          <div className="archive-load-bar">
+            <span>Showing {queries.length} recent queries.</span>
+            <button type="button" className="archive-load-btn" onClick={onLoadAllQueries}>
+              Load All
+            </button>
+          </div>
+        )}
       </section>
 
       {/* ========================================================================
@@ -3410,7 +3410,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
           >
             <div className="modal-header delete-confirm-header">
               <div className="modal-header-text">
-                <h3 id="delete-query-modal-title">Permanently Delete Query?</h3>
+                <h3 id="delete-query-modal-title">Delete Query?</h3>
                 <span className="modal-sender-badge delete-confirm-id-badge">
                   {deleteConfirmQuery.queryId}
                 </span>
@@ -3431,10 +3431,9 @@ export const QueryPage: React.FC<QueryPageProps> = ({
 
             <div className="modal-form delete-confirm-body">
               <div className="delete-confirm-warning">
-                <strong>⚠️ This action cannot be undone.</strong>
+                <strong>⚠️ Cannot be undone</strong>
                 <p>
-                  This query, its remarks, attachments, activity history, and KPI/Rating records
-                  will be permanently removed from the database across all users.
+                  Permanently removes this query, remarks, attachments, and history.
                 </p>
               </div>
 
@@ -3477,7 +3476,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                   disabled={isDeletingQuery}
                   onClick={handleConfirmDeleteQuery}
                 >
-                  {isDeletingQuery ? 'Deleting...' : '🗑️ Delete Permanently'}
+                  {isDeletingQuery ? 'Deleting...' : 'Delete'}
                 </button>
               </div>
             </div>

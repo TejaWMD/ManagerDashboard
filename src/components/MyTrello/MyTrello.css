@@ -947,75 +947,268 @@
   color: #475569;
 }
 
+/* Mobile Column Quick-Switcher (hidden on desktop) */
+.trello-mobile-col-tabs {
+  display: none;
+}
+
 /* ==========================================================================
    RESPONSIVE LAYOUTS: Mobile & Tablet
    ========================================================================== */
 @media (max-width: 768px) {
   .my-trello-container {
-    padding: 0.85rem 0.75rem 2.5rem;
+    padding: 0.25rem 0 2.5rem;
   }
 
   .my-trello-header {
     gap: 0.85rem;
-    margin-bottom: 1.25rem;
-    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.9rem;
   }
 
   .my-trello-heading {
-    font-size: 1.25rem;
-  }
-
-  .my-trello-subheading {
-    font-size: 0.8rem;
+    font-size: 1.3rem;
   }
 
   .my-trello-profile-bar {
     width: 100%;
-    justify-content: space-between;
+    gap: 0.55rem;
+  }
+
+  .trello-user-pill {
+    width: 100%;
+    padding: 0.55rem 0.85rem;
+  }
+
+  .my-trello-profile-bar .trello-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    font-size: 0.88rem;
   }
 
   .trello-connect-card {
-    padding: 1.25rem;
-    margin: 1.2rem auto;
-    border-radius: 12px;
+    padding: 1.25rem 1rem;
+    margin: 0.75rem auto;
+    border-radius: 14px;
   }
 
   .trello-step {
-    padding: 0.85rem;
-    gap: 0.75rem;
+    padding: 1rem;
+    gap: 0.85rem;
+    flex-direction: column;
+  }
+
+  .trello-input,
+  .trello-select,
+  .trello-textarea,
+  .trello-search-input {
+    font-size: 16px;
+    min-height: 46px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .trello-btn,
+  .trello-icon-btn {
+    min-height: 44px;
+    font-size: 0.9rem;
   }
 
   .trello-board-controls {
-    padding: 0.75rem 0.85rem;
-    gap: 0.65rem;
+    padding: 1rem;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
   }
 
   .trello-board-selector,
   .trello-board-filters {
     width: 100%;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+
+  .trello-board-selector .trello-select {
+    flex: 1;
+    min-width: 0;
   }
 
   .trello-search-input {
     width: 100%;
   }
 
+  .trello-checkbox-label {
+    min-height: 42px;
+    font-size: 0.9rem;
+  }
+
+  .trello-board-filters .trello-btn {
+    width: 100%;
+  }
+
+  /* Mobile Column Switcher Pills */
+  .trello-mobile-col-tabs {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding: 0.15rem 0 0.75rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .trello-mobile-col-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .trello-mobile-col-tab {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 40px;
+    padding: 0.45rem 0.9rem;
+    border-radius: 999px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .trello-mobile-col-tab--active {
+    background: #0079bf;
+    border-color: #0079bf;
+    color: #ffffff;
+  }
+
+  .trello-mobile-col-count {
+    font-size: 0.76rem;
+    background: rgba(15, 23, 42, 0.1);
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+  }
+
+  .trello-mobile-col-tab--active .trello-mobile-col-count {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+  }
+
+  /* Smooth Horizontal Snap-Scroll Kanban Columns on Mobile (never squished!) */
   .trello-kanban-board {
-    gap: 0.75rem;
-    padding-bottom: 1rem;
+    gap: 0.9rem;
+    padding: 0 0.15rem 1.25rem;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
   }
 
   .trello-kanban-col {
-    flex: 0 0 280px;
-    max-width: 82vw;
-    padding: 0.85rem;
+    flex: 0 0 86vw;
+    max-width: 420px;
+    max-height: none;
+    padding: 1rem;
+    scroll-snap-align: center;
+    border-radius: 14px;
+  }
+
+  .trello-col-title {
+    font-size: 1rem;
+  }
+
+  .trello-col-cards {
+    gap: 0.85rem;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .trello-card-item {
+    padding: 1rem;
+    border-radius: 12px;
+  }
+
+  .trello-card-title {
+    font-size: 0.98rem;
+    line-height: 1.4;
+  }
+
+  .trello-card-due {
+    font-size: 0.82rem;
+  }
+
+  .trello-check-btn {
+    min-height: 38px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.84rem;
+    border-radius: 8px;
+  }
+
+  /* Mobile Modals: Bottom-sheet fit within 92dvh */
+  .trello-modal-backdrop {
+    padding: 0.5rem;
+    align-items: flex-end;
+  }
+
+  .trello-modal,
+  .trello-modal--small,
+  .trello-modal--report {
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 14px 14px;
+  }
+
+  .trello-modal-header {
+    padding: 1rem;
+  }
+
+  .trello-modal-close {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f1f5f9;
+  }
+
+  .trello-modal-body {
+    padding: 1rem;
+    gap: 1rem;
+  }
+
+  .trello-card-quick-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.85rem;
+  }
+
+  .trello-report-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .trello-filter-group {
+    width: 100%;
+  }
+
+  .trello-filter-group .trello-select {
+    flex: 1;
+  }
+
+  .trello-metrics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
   }
 
   .trello-modal-actions {
     width: 100%;
-    justify-content: stretch;
+    flex-direction: column-reverse;
+    gap: 0.6rem;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .trello-modal-actions .trello-btn {
-    flex: 1;
+    width: 100%;
+    min-height: 46px;
   }
 }

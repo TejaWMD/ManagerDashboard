@@ -230,11 +230,8 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
               {filterTab === 'action_needed'
                 ? 'No pending actions'
                 : filterTab === 'upcoming'
-                ? 'No upcoming appointments'
-                : 'No appointments found'}
-            </p>
-            <p className="apt-empty-subtitle">
-              Tap <strong>+ Book</strong> to schedule a team sync.
+                ? 'No upcoming meetings'
+                : 'No appointments'}
             </p>
           </div>
         ) : (
@@ -388,7 +385,7 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
                   <div className="apt-linked-query-box">
                     <span className="apt-linked-query-icon">🔗</span>
                     <span className="apt-linked-query-text">
-                      Linked Query: <strong>{linkedQueryId}</strong>
+                      <strong>{linkedQueryId}</strong>
                       {linkedQuery ? ` — ${linkedQuery.queryTitle || linkedQuery.queryText.slice(0, 60)}` : ''}
                     </span>
                     {linkedQuery && onViewQuery && (
@@ -400,7 +397,7 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
                           onViewQuery(linkedQuery);
                         }}
                       >
-                        View Query &rarr;
+                        View &rarr;
                       </button>
                     )}
                   </div>

@@ -68,6 +68,7 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [activeMobileListId, setActiveMobileListId] = useState<string>('');
 
   // Selected Card Modal
   const [selectedCard, setSelectedCard] = useState<TrelloCard | null>(null);
@@ -165,8 +166,11 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
       ]);
       setLists(fetchedLists);
       setCards(fetchedCards);
-      if (fetchedLists.length > 0 && !newCardListId) {
-        setNewCardListId(fetchedLists[0].id);
+      if (fetchedLists.length > 0) {
+        setActiveMobileListId(fetchedLists[0].id);
+        if (!newCardListId) {
+          setNewCardListId(fetchedLists[0].id);
+        }
       }
     } catch (err: any) {
       setBoardError(err.message || 'Failed to load board details.');
@@ -454,9 +458,6 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
           </div>
           <div>
             <h1 className="admin-trello-heading">Team Trello</h1>
-            <p className="admin-trello-subheading">
-              Manage team boards, updates, and activity reports
-            </p>
           </div>
         </div>
       </div>
@@ -568,22 +569,15 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
           {!currentIntegration ? (
             <div className="admin-not-linked-box">
               <div className="admin-not-linked-icon">📋</div>
-              <h3>{selectedUser.name} has not linked their Trello account yet</h3>
-              <p>
-                Each team member requires their own personal Trello authorization token. Once linked to their email (<strong>{selectedUser.email}</strong>), they will connect automatically every time they log into the dashboard!
-              </p>
+              <h3>{selectedUser.name} not linked</h3>
+              <p>Link their Trello token or registered email ({selectedUser.email}).</p>
 
               <div className="admin-manual-connect-box">
-                <h4>Link Trello Account for {selectedUser.name}:</h4>
-                <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: '#64748b' }}>
-                  Have {selectedUser.name} authorize the app, or paste their personal Trello token below:
-                </p>
-
                 {manualError && (
                   <div className="trello-alert trello-alert--danger">{manualError}</div>
                 )}
 
-                <div style={{ marginBottom: '1.25rem', textAlign: 'left' }}>
+                <div style={{ marginBottom: '1rem', textAlign: 'left' }}>
                   <a
                     href={getTrelloAuthUrl(apiKey)}
                     target="_blank"
@@ -591,59 +585,52 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
                     className="trello-btn trello-btn--outline"
                     style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
                   >
-                    🔑 Open Trello Authorization Page ↗
+                    🔑 Open Trello Auth ↗
                   </a>
-                  <span style={{ display: 'block', fontSize: '0.78rem', color: '#64748b', marginTop: '0.35rem' }}>
-                    Tip: Send this authorization link to {selectedUser.name} to generate their personal token.
-                  </span>
                 </div>
 
-                <form onSubmit={handleManualConnect} className="admin-manual-form" style={{ marginBottom: '1.25rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
-                    Paste Trello Token for {selectedUser.name}:
+                <form onSubmit={handleManualConnect} className="admin-manual-form" style={{ marginBottom: '1rem' }}>
+                  <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                    Trello Token
                   </label>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div className="admin-inline-input-row">
                     <input
                       type="password"
                       className="trello-input"
-                      placeholder={`Paste 64-character token for ${selectedUser.name}...`}
+                      placeholder="Paste 64-character token..."
                       value={manualTokenInput}
                       onChange={(e) => setManualTokenInput(e.target.value)}
                       required
-                      style={{ flex: 1, minWidth: '220px' }}
                     />
                     <button
                       type="submit"
                       className="trello-btn trello-btn--primary"
                       disabled={isVerifyingManual || !manualTokenInput.trim()}
-                      style={{ whiteSpace: 'nowrap' }}
                     >
-                      {isVerifyingManual ? 'Verifying...' : `Link with Token`}
+                      {isVerifyingManual ? 'Verifying...' : 'Link Token'}
                     </button>
                   </div>
                 </form>
 
                 <form onSubmit={handleAdminConnectByEmail}>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
-                    Or Link from Existing Registered Email:
+                  <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: '#334155', marginBottom: '0.35rem' }}>
+                    Or Registered Email
                   </label>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div className="admin-inline-input-row">
                     <input
                       type="email"
                       className="trello-input"
-                      placeholder={`Enter Trello email for ${selectedUser.name}...`}
+                      placeholder="Trello email..."
                       value={adminEmailInput}
                       onChange={(e) => setAdminEmailInput(e.target.value)}
                       required
-                      style={{ flex: 1, minWidth: '220px' }}
                     />
                     <button
                       type="submit"
                       className="trello-btn trello-btn--outline"
                       disabled={isVerifyingManual}
-                      style={{ whiteSpace: 'nowrap' }}
                     >
-                      {isVerifyingManual ? 'Connecting...' : `Find & Link Email`}
+                      {isVerifyingManual ? 'Connecting...' : 'Link Email'}
                     </button>
                   </div>
                 </form>
@@ -654,7 +641,7 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
               {/* Controls */}
               <div className="trello-board-controls">
                 <div className="trello-board-selector">
-                  <label htmlFor="admin-board-select">Select Board:</label>
+                  <label htmlFor="admin-board-select">Board</label>
                   <select
                     id="admin-board-select"
                     className="trello-select"
@@ -713,11 +700,38 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
                   <p>No lists found on this board.</p>
                 </div>
               ) : (
-                <div className="trello-kanban-board">
+                <>
+                  {/* Mobile Column Quick-Switcher */}
+                  <div className="trello-mobile-col-tabs" role="tablist" aria-label="Board lists">
+                    {lists.map((list) => {
+                      const count = displayedCards.filter((c) => c.idList === list.id).length;
+                      const isActive = (activeMobileListId || lists[0]?.id) === list.id;
+                      return (
+                        <button
+                          key={list.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          className={`trello-mobile-col-tab ${isActive ? 'trello-mobile-col-tab--active' : ''}`}
+                          onClick={() => {
+                            setActiveMobileListId(list.id);
+                            document
+                              .getElementById(`admin-trello-col-${list.id}`)
+                              ?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                          }}
+                        >
+                          <span>{list.name}</span>
+                          <span className="trello-mobile-col-count">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="trello-kanban-board">
                   {lists.map((list) => {
                     const listCards = displayedCards.filter((c) => c.idList === list.id);
                     return (
-                      <div key={list.id} className="trello-kanban-col">
+                      <div key={list.id} id={`admin-trello-col-${list.id}`} className="trello-kanban-col">
                         <div className="trello-col-header">
                           <span className="trello-col-title">{list.name}</span>
                           <span className="trello-col-count">{listCards.length}</span>
@@ -795,6 +809,7 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
                     );
                   })}
                 </div>
+                </>
               )}
             </div>
           )}
@@ -878,11 +893,11 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
 
               {/* Progress Update & Comments */}
               <div className="trello-comments-section">
-                <h3>💬 Admin Remark / Response</h3>
+                <h3>💬 Admin Note</h3>
                 <form onSubmit={handleAddComment} className="trello-comment-form">
                   <textarea
                     className="trello-textarea"
-                    placeholder={`Post an Admin note or reply on behalf of ${currentUser.name}...`}
+                    placeholder="Add admin note..."
                     rows={3}
                     value={newCommentText}
                     onChange={(e) => setNewCommentText(e.target.value)}
@@ -894,16 +909,16 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
                       className="trello-btn trello-btn--primary"
                       disabled={isSubmittingComment}
                     >
-                      {isSubmittingComment ? 'Posting to Trello...' : 'Post Admin Note'}
+                      {isSubmittingComment ? 'Posting...' : 'Post Note'}
                     </button>
                   </div>
                 </form>
 
                 <div className="trello-actions-list">
                   {isLoadingActions ? (
-                    <div className="trello-loading-text">Loading activity...</div>
+                    <div className="trello-loading-text">Loading...</div>
                   ) : cardActions.length === 0 ? (
-                    <div className="trello-empty-text">No updates recorded yet on this card.</div>
+                    <div className="trello-empty-text">No updates yet.</div>
                   ) : (
                     cardActions.map((act) => (
                       <div key={act.id} className="trello-action-item">
@@ -997,7 +1012,7 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
                   className="trello-btn trello-btn--primary"
                   disabled={isCreatingCard}
                 >
-                  {isCreatingCard ? 'Creating...' : 'Create in Trello'}
+                  {isCreatingCard ? 'Creating...' : 'Create Card'}
                 </button>
               </div>
             </form>
@@ -1066,11 +1081,11 @@ export const AdminTrello: React.FC<AdminTrelloProps> = ({
               </div>
 
               <div className="trello-report-section">
-                <h3>Work Activity & Updates Feed</h3>
+                <h3>Recent Updates</h3>
                 {isLoadingReport ? (
-                  <div className="trello-loading-text">Loading updates from Trello...</div>
+                  <div className="trello-loading-text">Loading...</div>
                 ) : filteredReportActions.length === 0 ? (
-                  <div className="trello-empty-text">No updates recorded in this period.</div>
+                  <div className="trello-empty-text">No updates in this period.</div>
                 ) : (
                   <div className="trello-report-feed">
                     {filteredReportActions.map((act) => (

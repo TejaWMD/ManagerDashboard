@@ -357,8 +357,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="hero-banner-left">
           <div className="hero-brand-dot" />
           <div className="hero-text-stack">
-            <span className="hero-role-tag">{currentUser.roleLabel} Dashboard</span>
-            <h1 className="hero-title">Welcome, {currentUser.name}</h1>
+            <span className="hero-role-tag">{currentUser.roleLabel}</span>
+            <h1 className="hero-title">{currentUser.name}</h1>
           </div>
         </div>
 
@@ -460,7 +460,6 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <line x1="7" y1="13" x2="13" y2="13" />
               </svg>
             </div>
-            <span className="kpi-badge kpi-badge--neutral">All Scoped</span>
           </div>
           <div className="kpi-card-mid">
             <div className="kpi-value">{totalCount}</div>
@@ -555,8 +554,8 @@ export const HomePage: React.FC<HomePageProps> = ({
         {/* Panel 1: Pipeline Breakdown Column Chart */}
         <div className="chart-card">
           <div className="chart-card-header">
-            <h2 className="chart-card-title">Status Breakdown</h2>
-            <span className="chart-card-tag">{totalCount} Total</span>
+            <h2 className="chart-card-title">Status</h2>
+            <span className="chart-card-tag">{totalCount}</span>
           </div>
 
           <div className="chart-column-visualizer" aria-label="Pipeline Stages Chart">
@@ -813,7 +812,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             <div className="query-view-body">
               <div className="query-view-meta-grid">
                 <div className="query-view-meta-box">
-                  <span className="query-view-meta-label">From (Sender)</span>
+                  <span className="query-view-meta-label">From</span>
                   <div className="person-cell-wrapper">
                     <span className="query-view-meta-value">
                       {activeViewingQuery.accountManagerName}
@@ -822,7 +821,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 </div>
 
                 <div className="query-view-meta-box">
-                  <span className="query-view-meta-label">Assigned Manager</span>
+                  <span className="query-view-meta-label">Assigned To</span>
                   <div className="person-cell-wrapper">
                     <span className="query-view-meta-value">
                       {activeViewingQuery.managerName}
@@ -832,7 +831,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </div>
 
               <div className="query-view-section">
-                <span className="query-view-section-label">Query Details</span>
+                <span className="query-view-section-label">Details</span>
                 <div className="query-view-content-box">
                   <div className="query-view-field-block">
                     <span className="query-view-sub-label">Title</span>
@@ -854,23 +853,23 @@ export const HomePage: React.FC<HomePageProps> = ({
                 activeViewingQuery.extensionStatus === 'APPROVED' ||
                 activeViewingQuery.extensionStatus === 'DECLINED') && (
                 <div className="query-view-section query-view-section--extension">
-                  <span className="query-view-section-label">Extension Request Status</span>
+                  <span className="query-view-section-label">Extension</span>
                   {activeViewingQuery.extensionStatus === 'PENDING' && (
                     <div className="query-view-ext-banner query-view-ext-banner--pending">
                       <div className="ext-banner-top">
                         <span className="ext-banner-title">
-                          ⏳ Extension Requested by Manager {activeViewingQuery.managerName}
+                          ⏳ Requested by {activeViewingQuery.managerName}
                         </span>
                         <span className="ext-proposed-pill">
-                          Proposed: {formatDateTime(activeViewingQuery.extensionProposedDueAt) || '—'}
+                          Due: {formatDateTime(activeViewingQuery.extensionProposedDueAt) || '—'}
                         </span>
                       </div>
                       <p className="ext-banner-reason">
                         <strong>Reason:</strong> {activeViewingQuery.extensionReason || '—'}
                       </p>
                       {activeViewingQuery.extensionRequestedAt && (
-                        <span style={{ fontSize: '0.75rem', color: '#92400e', opacity: 0.85 }}>
-                          Submitted on: {activeViewingQuery.extensionRequestedAt}
+                        <span style={{ fontSize: '0.78rem', color: '#92400e', opacity: 0.85 }}>
+                          {activeViewingQuery.extensionRequestedAt}
                         </span>
                       )}
                     </div>
@@ -879,13 +878,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <div className="query-view-ext-banner query-view-ext-banner--approved">
                       <div className="ext-banner-top">
                         <span>
-                          ✅ <strong>Extension Approved:</strong> New completion deadline is{' '}
-                          <strong>{formatDateTime(activeViewingQuery.targetDueAt)}</strong>.
+                          ✅ <strong>Approved:</strong> New due{' '}
+                          <strong>{formatDateTime(activeViewingQuery.targetDueAt)}</strong>
                         </span>
                       </div>
                       {activeViewingQuery.extensionReason && (
                         <p className="ext-banner-reason" style={{ background: 'rgba(255,255,255,0.7)', color: '#166534' }}>
-                          <strong>Manager&apos;s Reason:</strong> {activeViewingQuery.extensionReason}
+                          <strong>Reason:</strong> {activeViewingQuery.extensionReason}
                         </p>
                       )}
                     </div>
@@ -894,12 +893,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <div className="query-view-ext-banner query-view-ext-banner--declined">
                       <div className="ext-banner-top">
                         <span>
-                          ❌ <strong>Extension Request Declined</strong>.
+                          ❌ <strong>Extension Declined</strong>
                         </span>
                       </div>
                       {activeViewingQuery.extensionReviewNote && (
                         <p className="ext-banner-reason" style={{ background: 'rgba(255,255,255,0.7)', color: '#991b1b' }}>
-                          <strong>Sender Feedback / Note:</strong> {activeViewingQuery.extensionReviewNote}
+                          <strong>Note:</strong> {activeViewingQuery.extensionReviewNote}
                         </p>
                       )}
                     </div>
@@ -910,7 +909,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               {activeViewingQuery.attachments && activeViewingQuery.attachments.length > 0 && (
                 <div className="query-view-section">
                   <span className="query-view-section-label">
-                    Attached Documents ({activeViewingQuery.attachments.length})
+                    Attachments ({activeViewingQuery.attachments.length})
                   </span>
                   <div className="query-view-attachments-grid">
                     {activeViewingQuery.attachments.map((att) => (
@@ -1148,7 +1147,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           </>
                         );
                       }
-                      return 'No manager remark yet.';
+                      return 'No remarks yet.';
                     })()}
                   </div>
                 </div>
@@ -1236,13 +1235,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                           </>
                         );
                       }
-                      return 'No sender remark yet.';
+                      return 'No remarks yet.';
                     })()}
                   </div>
                 </div>
               </div>
 
-              <div className="modal-actions" style={{ display: 'flex', gap: '0.65rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="modal-actions modal-actions--home-view">
                 {!activeViewingLinkedAppointment &&
                   !activeViewingQuery.linkedAppointmentId &&
                   onOpenBookAppointment && (
@@ -1259,7 +1258,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         onOpenBookAppointment(q.queryId, targetUserId);
                       }}
                     >
-                      📅 Book Appointment for this Query
+                      📅 Book Meeting
                     </button>
                   )}
                 <button
@@ -1315,7 +1314,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               id="report-modal-title"
               className="report-modal-title"
             >
-              Executive KPI Summary Report
+              KPI Report (PDF)
             </h3>
           </div>
         </div>
@@ -1324,7 +1323,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           type="button"
           className="modal-close-btn"
           onClick={() => setShowReportModal(false)}
-          aria-label="Close report configuration"
+          aria-label="Close"
         >
           &times;
         </button>
@@ -1334,7 +1333,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       <div className="report-modal-body">
         {/* Reporting Period Selector */}
         <div className="report-section-label">
-          <span>Select Reporting Period:</span>
+          <span>Period</span>
         </div>
 
         <div className="report-period-grid">
@@ -1353,7 +1352,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="period-option-text">
               <span className="period-option-title">
-                Last 7 Days (Weekly)
+                Last 7 Days
               </span>
             </div>
           </button>
@@ -1373,7 +1372,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="period-option-text">
               <span className="period-option-title">
-                Last 14 Days (Bi-Weekly)
+                Last 14 Days
               </span>
             </div>
           </button>
@@ -1393,7 +1392,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="period-option-text">
               <span className="period-option-title">
-                Last 30 Days (Monthly)
+                Last 30 Days
               </span>
             </div>
           </button>
@@ -1413,7 +1412,7 @@ export const HomePage: React.FC<HomePageProps> = ({
 
             <div className="period-option-text">
               <span className="period-option-title">
-                All-Time Cumulative
+                All Time
               </span>
             </div>
           </button>
@@ -1423,7 +1422,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="report-preview-box">
           <div className="report-preview-header">
             <span className="preview-header-lbl">
-              Report Scope & Parameters
+              Summary
             </span>
 
             <span className="preview-header-period">
@@ -1439,7 +1438,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </span>
 
               <span className="preview-stat-lbl">
-                Managers Evaluated
+                Managers
               </span>
             </div>
 
@@ -1449,7 +1448,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               </span>
 
               <span className="preview-stat-lbl">
-                Queries in Period
+                Queries
               </span>
             </div>
           </div>

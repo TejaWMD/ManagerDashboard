@@ -1176,8 +1176,8 @@
 
 @media (max-width: 640px) {
   .track-page-container {
-    padding: 0;
-    gap: 0.75rem;
+    padding: 0 0 1.5rem 0;
+    gap: 0.95rem;
   }
 
   .track-hero-banner {
@@ -1186,8 +1186,8 @@
     max-height: none;
     flex-direction: column;
     align-items: flex-start;
-    padding: 0.95rem 1rem;
-    gap: 0.75rem;
+    padding: 1rem;
+    gap: 0.85rem;
   }
 
   .track-hero-actions {
@@ -1196,56 +1196,183 @@
     margin-left: 0;
   }
 
+  .track-hero-action-btn {
+    min-height: 42px;
+    padding: 0.55rem 1rem;
+    font-size: 0.88rem;
+  }
+
+  .track-company-logo-badge {
+    width: 42px;
+    height: 42px;
+  }
+
   .track-title {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
+    white-space: normal;
   }
 
   .track-kpi-grid {
-    grid-template-columns: 1fr;
-    gap: 0.65rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .track-kpi-card {
+    padding: 0.95rem 1rem;
+    gap: 0.45rem;
+  }
+
+  .track-kpi-label {
+    font-size: 0.78rem;
+  }
+
+  .track-kpi-number {
+    font-size: 1.85rem;
   }
 
   .track-presence-grid {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .track-user-card {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .track-user-name {
+    font-size: 1rem;
+  }
+
+  .track-user-role-tag {
+    font-size: 0.78rem;
+  }
+
+  .track-user-status-text {
+    font-size: 0.84rem;
+  }
+
+  .track-location-pill {
+    font-size: 0.82rem;
+    max-width: none;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .track-device-tag {
+    font-size: 0.78rem;
+    padding: 0.18rem 0.5rem;
   }
 
   .track-section-panel {
     padding: 1rem;
     border-radius: var(--radius-md, 16px);
+    gap: 0.9rem;
+  }
+
+  .track-clear-user-pill {
+    min-height: 40px;
+    padding: 0.45rem 0.95rem;
+    font-size: 0.84rem;
   }
 
   .track-filters-wrap {
     flex-direction: column;
     align-items: stretch;
-    padding: 0.75rem;
+    padding: 0.9rem;
+    gap: 0.75rem;
   }
 
   .track-search-field {
-    min-width: 100%;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .track-search-input {
+    min-height: 46px;
+    font-size: 16px;
+    padding: 0.65rem 2.4rem 0.65rem 2.55rem;
   }
 
   .track-dropdowns-group {
     flex-direction: column;
     align-items: stretch;
+    gap: 0.6rem;
   }
 
   .track-dropdown-select {
     width: 100%;
+    min-height: 46px;
+    font-size: 16px;
+    padding: 0.6rem 1rem;
+  }
+
+  .track-reset-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.9rem;
+  }
+
+  /* Stack timeline cleanly on phones so activity cards get 100% width */
+  .track-feed-items {
+    gap: 0.85rem;
   }
 
   .track-feed-card {
-    gap: 0.55rem;
+    flex-direction: column;
+    gap: 0.35rem;
   }
 
   .track-feed-time-col {
-    width: 55px;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 0;
+    padding-left: 0.25rem;
+  }
+
+  .track-feed-time-ago {
+    font-size: 0.8rem;
   }
 
   .track-feed-time-exact {
+    display: inline;
+    font-size: 0.78rem;
+  }
+
+  .track-feed-avatar-col {
     display: none;
   }
 
   .track-feed-card-main {
-    padding: 0.75rem 0.85rem;
+    width: 100%;
+    padding: 0.95rem 1rem;
+    gap: 0.55rem;
+    box-sizing: border-box;
+  }
+
+  .track-feed-user-name {
+    font-size: 0.96rem;
+  }
+
+  .track-feed-action-title {
+    font-size: 0.94rem;
+  }
+
+  .track-feed-action-details {
+    font-size: 0.88rem;
+  }
+
+  .track-feed-target-pill {
+    min-height: 38px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.84rem;
+  }
+
+  .track-load-more-btn {
+    width: 100%;
+    min-height: 46px;
+    font-size: 0.94rem;
   }
 }

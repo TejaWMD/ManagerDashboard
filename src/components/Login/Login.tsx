@@ -25,7 +25,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
     setErrorMsg(null);
 
     if (!email.trim() || !password.trim()) {
-      setErrorMsg('Please enter your email and password.');
+      setErrorMsg('Enter email and password.');
       return;
     }
 

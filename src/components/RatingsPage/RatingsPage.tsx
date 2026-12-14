@@ -419,7 +419,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
           >
             <div className="modal-header">
               <div className="modal-title-group">
-                <span className="modal-badge">Query Performance Breakdown</span>
+                <span className="modal-badge">Performance Breakdown</span>
                 <h3 className="modal-heading">{selectedUserStats.user.name}</h3>
               </div>
               <button
@@ -435,43 +435,32 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
             <div className="modal-body">
               {/* User Summary Pill */}
               <div className="ratings-modal-user-summary">
-                <div>
-                  <strong style={{ color: '#2b1d0e', fontSize: '1rem' }}>
-                    {selectedUserStats.user.name}
-                  </strong>
-                  <div style={{ color: '#8c7562', fontSize: '0.8rem' }}>
-                    {selectedUserStats.user.email} · {selectedUserStats.user.roleLabel}
-                  </div>
+                <div className="ratings-summary-meta">
+                  {selectedUserStats.user.email} · {selectedUserStats.user.roleLabel}
                 </div>
 
-                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#715b49', textTransform: 'uppercase' }}>
-                      As Sender
-                    </div>
-                    <div style={{ fontWeight: 800, color: '#2b1d0e', fontSize: '1.1rem' }}>
+                <div className="ratings-summary-scores">
+                  <div className="ratings-summary-stat">
+                    <div className="ratings-summary-lbl">Sender</div>
+                    <div className="ratings-summary-val">
                       {selectedUserStats.avgSenderRating !== null
                         ? `${selectedUserStats.avgSenderRating}/10`
                         : '—'}
                     </div>
                   </div>
 
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#715b49', textTransform: 'uppercase' }}>
-                      As Receiver
-                    </div>
-                    <div style={{ fontWeight: 800, color: '#2b1d0e', fontSize: '1.1rem' }}>
+                  <div className="ratings-summary-stat">
+                    <div className="ratings-summary-lbl">Receiver</div>
+                    <div className="ratings-summary-val">
                       {selectedUserStats.avgReceiverRating !== null
                         ? `${selectedUserStats.avgReceiverRating}/10`
                         : '—'}
                     </div>
                   </div>
 
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.72rem', color: '#715b49', textTransform: 'uppercase' }}>
-                      Combined Avg
-                    </div>
-                    <div style={{ fontWeight: 800, color: '#844918', fontSize: '1.25rem' }}>
+                  <div className="ratings-summary-stat">
+                    <div className="ratings-summary-lbl">Overall</div>
+                    <div className="ratings-summary-val ratings-summary-val--accent">
                       {selectedUserStats.combinedAverageRating !== null
                         ? `${selectedUserStats.combinedAverageRating}/10`
                         : '—'}
@@ -484,7 +473,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
               <div className="ratings-breakdown-list">
                 {selectedUserQueries.length === 0 ? (
                   <p style={{ textAlign: 'center', color: '#8c7562', padding: '2rem' }}>
-                    No queries found for this team member.
+                    No queries yet.
                   </p>
                 ) : (
                   selectedUserQueries.map(({ query, roleInQuery, receiverBreakdown, senderBreakdown }) => {
@@ -648,83 +637,42 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
             </div>
 
             <div className="modal-body">
-              <p style={{ fontSize: '0.86rem', color: '#553e2d', marginTop: 0 }}>
-                Rate how quickly and effectively the{' '}
+              <p className="ratings-editor-meta">
                 <strong>
                   {editingQuery.targetRole === 'receiver'
                     ? editingQuery.query.managerName
                     : editingQuery.query.accountManagerName}
                 </strong>{' '}
-                responded on this query. Admin rating carries <strong>50%</strong> weight.
+                · 50% weight
               </p>
 
               {/* 10 Star picker */}
-              <div style={{ margin: '1.25rem 0' }}>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    color: '#715b49',
-                    marginBottom: '0.4rem',
-                  }}
-                >
-                  Score (1 to 10 Stars)
+              <div className="ratings-star-block">
+                <label className="ratings-field-label">
+                  Score ({ratingInput} / 10)
                 </label>
-                <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                <div className="ratings-star-grid">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
                     <button
                       key={star}
                       type="button"
-                      style={{
-                        background: ratingInput >= star ? '#c18036' : '#faf8f5',
-                        color: ratingInput >= star ? '#fff' : '#634a36',
-                        border: '1px solid rgba(193, 128, 54, 0.4)',
-                        borderRadius: '8px',
-                        padding: '0.45rem 0.65rem',
-                        fontSize: '0.85rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                      }}
+                      className={`ratings-star-btn ${ratingInput >= star ? 'ratings-star-btn--active' : ''}`}
                       onClick={() => setRatingInput(star)}
                     >
                       {star}★
                     </button>
                   ))}
                 </div>
-                <div style={{ marginTop: '0.5rem', fontWeight: 700, color: '#844918' }}>
-                  ⭐ Selected: {ratingInput} of 10 Stars
-                </div>
               </div>
 
               {/* Mandatory Remark */}
               <div>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    color: '#715b49',
-                    marginBottom: '0.4rem',
-                  }}
-                >
-                  Admin Remark <span style={{ color: '#dc2626' }}>* (Mandatory)</span>
+                <label className="ratings-field-label">
+                  Remark <span style={{ color: '#dc2626' }}>*</span>
                 </label>
                 <textarea
-                  style={{
-                    width: '100%',
-                    minHeight: '80px',
-                    padding: '0.65rem',
-                    fontSize: '0.85rem',
-                    border: '1.5px solid rgba(193, 128, 54, 0.4)',
-                    borderRadius: '8px',
-                    boxSizing: 'border-box',
-                    fontFamily: 'inherit',
-                  }}
-                  placeholder="Provide constructive feedback or reason for this rating..."
+                  className="ratings-remark-textarea"
+                  placeholder="Add rating remark..."
                   value={remarkInput}
                   onChange={(e) => {
                     setRemarkInput(e.target.value);
@@ -732,9 +680,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
                   }}
                 />
                 {remarkError && (
-                  <span style={{ color: '#dc2626', fontSize: '0.78rem', marginTop: '0.25rem', display: 'block' }}>
-                    {remarkError}
-                  </span>
+                  <span className="ratings-error-msg">{remarkError}</span>
                 )}
               </div>
             </div>
@@ -753,7 +699,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
                 disabled={savingQueryId === editingQuery.query.queryId}
                 onClick={handleSaveAdminRating}
               >
-                {savingQueryId === editingQuery.query.queryId ? 'Saving...' : 'Save Admin Rating'}
+                {savingQueryId === editingQuery.query.queryId ? 'Saving...' : 'Save Rating'}
               </button>
             </div>
           </div>

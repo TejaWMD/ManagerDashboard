@@ -161,6 +161,16 @@
   margin: 4px 0 0 0;
 }
 
+.notif-triggers-list {
+  margin: 0.45rem 0 0 1.2rem;
+  padding: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
 .notif-btn-row {
   display: flex;
   flex-wrap: wrap;
@@ -261,60 +271,75 @@
 
 @media (max-width: 600px) {
   .notif-modal-overlay {
-    padding: 10px;
+    padding: 0.75rem;
+    align-items: flex-end;
   }
 
   .notif-modal {
     max-height: 92dvh;
-    border-radius: var(--radius-lg);
+    border-radius: 20px 20px 14px 14px;
+    overflow: hidden;
   }
 
   .notif-modal-header {
-    padding: 14px 16px;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    padding: 16px;
+    border-radius: 20px 20px 0 0;
+    position: sticky;
+    top: 0;
+    z-index: 2;
   }
 
   .notif-modal-header h3 {
-    font-size: 1.05rem;
+    font-size: 1.12rem;
   }
 
-  .notif-subtitle {
-    font-size: 0.78rem;
+  .notif-close-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 1.15rem;
   }
 
   .notif-modal-body {
-    padding: 14px;
-    gap: 14px;
+    padding: 16px;
+    gap: 16px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
   }
 
   .notif-section {
-    padding: 12px 14px;
-    gap: 10px;
+    padding: 16px;
+    gap: 12px;
   }
 
   .notif-section-header h4 {
-    font-size: 0.92rem;
+    font-size: 1rem;
   }
 
   .notif-desc {
-    font-size: 0.8rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
 
   .notif-info-box {
-    padding: 10px 12px;
-    font-size: 0.8rem;
+    padding: 14px 16px;
+    font-size: 0.9rem;
+  }
+
+  .notif-triggers-list {
+    font-size: 0.88rem;
   }
 
   .notif-btn-row {
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
   .notif-btn {
     width: 100%;
     text-align: center;
-    padding: 10px 14px;
-    font-size: 0.86rem;
-    min-height: 42px;
+    padding: 12px 16px;
+    font-size: 0.94rem;
+    min-height: 46px;
   }
 }

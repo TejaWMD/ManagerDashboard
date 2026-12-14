@@ -165,7 +165,7 @@ export const KPIPage: React.FC<KPIPageProps> = ({
               title="Click to fetch the latest query data directly from Supabase"
             >
               <span className="kpi-refresh-icon">🔄</span>
-              <span>{isRefreshing ? 'Syncing...' : 'Sync Supabase'}</span>
+              <span>{isRefreshing ? 'Syncing...' : 'Sync'}</span>
             </button>
           )}
 
@@ -308,17 +308,8 @@ export const KPIPage: React.FC<KPIPageProps> = ({
                   <div className="mgr-score-primary">
                     <div className="mgr-score-topline">
                       <span className="score-number">{stat.overallKpi}%</span>
-                      {stat.hasActiveUrgentPenalty ? (
-                        <span className="mgr-score-tag mgr-score-tag--penalty" title="Overall KPI reduced by 50% due to active urgent query">
-                          🚨 50% Penalty
-                        </span>
-                      ) : (
-                        <span className="mgr-score-tag">Overall KPI</span>
-                      )}
                     </div>
-                    <span className="score-caption">
-                      {stat.hasActiveUrgentPenalty ? 'Reduced by 50% (Urgent)' : 'Overall KPI Score'}
-                    </span>
+                    <span className="score-caption">KPI Score</span>
                   </div>
 
                   <div className="mgr-completion-secondary">
@@ -329,10 +320,10 @@ export const KPIPage: React.FC<KPIPageProps> = ({
                         {stat.totalAssigned}
                       </span>
                       <span className="mgr-completion-tag">
-                        {stat.completionRate}% Done
+                        {stat.completionRate}%
                       </span>
                     </div>
-                    <span className="score-caption">Completed / Received</span>
+                    <span className="score-caption">Completed</span>
                   </div>
                 </div>
 
@@ -397,19 +388,16 @@ export const KPIPage: React.FC<KPIPageProps> = ({
                   </div>
                 </div>
 
-                {/* Turnaround Speed & Context Footer Strip */}
+                {/* Turnaround Speed Footer Strip */}
                 <div className="mgr-speed-strip">
                   <div className="mgr-speed-item">
-                    <span className="speed-lbl">Avg Response:</span>
+                    <span className="speed-lbl">Avg Response</span>
                     <span className="speed-val-pill">
                       {stat.avgManagerTurnaroundHours !== null
                         ? `${stat.avgManagerTurnaroundHours}h`
                         : '—'}
                     </span>
                   </div>
-                  <span className="mgr-footer-counts">
-                    {stat.completedCount} completed · {stat.overdueCount} overdue · {stat.totalAssigned} received
-                  </span>
                 </div>
               </div>
             );

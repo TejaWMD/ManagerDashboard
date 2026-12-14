@@ -111,9 +111,9 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
             </svg>
           </div>
           <div className="apt-modal-header-text">
-            <h3 className="apt-modal-title">Reschedule Appointment</h3>
+            <h3 className="apt-modal-title">Reschedule</h3>
             <p className="apt-modal-subtitle">
-              Propose an alternate time to <strong>{otherPersonName}</strong>.
+              With <strong>{otherPersonName}</strong>
             </p>
           </div>
           <button
@@ -142,7 +142,7 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
 
           <div className="apt-form-group">
             <label htmlFor="apt-reschedule-datetime" className="apt-form-label">
-              Proposed New Date & Time <span className="apt-required">*</span>
+              New Date &amp; Time <span className="apt-required">*</span>
             </label>
             <input
               id="apt-reschedule-datetime"
@@ -156,13 +156,13 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
 
           <div className="apt-form-group">
             <label htmlFor="apt-reschedule-reason" className="apt-form-label">
-              Reason for Reschedule <span className="apt-required">*</span>
+              Reason <span className="apt-required">*</span>
             </label>
             <textarea
               id="apt-reschedule-reason"
               className="apt-form-textarea"
               rows={3}
-              placeholder="e.g. Conflict with client meeting at that hour; free anytime after 3:30 PM..."
+              placeholder="Brief reason for rescheduling..."
               value={rescheduleReason}
               onChange={(e) => setRescheduleReason(e.target.value)}
               required
@@ -194,7 +194,7 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
                     <polyline points="23 4 23 10 17 10" />
                     <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
                   </svg>
-                  <span>Send Reschedule Proposal</span>
+                  <span>Send Proposal</span>
                 </>
               )}
             </button>

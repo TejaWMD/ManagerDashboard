@@ -959,7 +959,7 @@
   .appointments-bento-card {
     grid-column: 1 / -1;
     grid-row: auto;
-    padding: 0.85rem;
+    padding: 1rem;
     min-height: 340px;
     max-height: none;
     height: auto;
@@ -969,70 +969,120 @@
   .apt-section-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.65rem;
+    gap: 0.75rem;
   }
 
   .apt-header-left {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: stretch;
+    gap: 0.65rem;
   }
 
   .apt-filter-tabs {
     width: 100%;
-    justify-content: space-between;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start;
+    padding: 4px;
+    gap: 4px;
+    scrollbar-width: none;
+  }
+
+  .apt-filter-tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .apt-filter-tab {
-    flex: 1;
+    flex: 1 0 auto;
     justify-content: center;
-    font-size: 0.72rem;
-    padding: 0.35rem 0.4rem;
+    font-size: 0.84rem;
+    min-height: 40px;
+    padding: 0.45rem 0.75rem;
+    white-space: nowrap;
   }
 
   .apt-btn--header {
     width: 100%;
-    padding: 0.6rem;
-    font-size: 0.85rem;
+    min-height: 46px;
+    padding: 0.65rem 1rem;
+    font-size: 0.92rem;
+  }
+
+  .apt-card-list {
+    gap: 0.9rem;
+    padding-right: 0;
   }
 
   .apt-card {
-    padding: 0.75rem 0.8rem;
-    gap: 0.5rem;
+    padding: 1rem;
+    gap: 0.7rem;
+    border-radius: 14px;
+  }
+
+  .apt-card-title {
+    font-size: 1rem;
   }
 
   .apt-card-top {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
 
   .apt-card-status-group {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
   }
 
   .apt-card-meta-row {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.35rem;
+    gap: 0.45rem;
+    font-size: 0.88rem;
+  }
+
+  .apt-participants-row {
+    font-size: 0.86rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .apt-agenda-box {
+    font-size: 0.88rem;
+    padding: 0.6rem 0.8rem;
+  }
+
+  .apt-linked-query-box {
+    font-size: 0.86rem;
+    padding: 0.6rem 0.8rem;
+    flex-wrap: wrap;
+  }
+
+  .apt-linked-query-view-btn {
+    font-size: 0.84rem;
+    min-height: 36px;
+    padding: 0.3rem 0.65rem;
   }
 
   .apt-meta-loc-text {
     max-width: 100%;
+    white-space: normal;
   }
 
   .apt-card-actions {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.55rem;
+    padding-top: 0.55rem;
   }
 
   .apt-card-actions .apt-btn {
     flex: 1 1 auto;
-    padding: 0.48rem 0.65rem;
-    font-size: 0.78rem;
+    min-height: 44px;
+    padding: 0.55rem 0.85rem;
+    font-size: 0.88rem;
   }
 
   .apt-form-row--2col {
@@ -1041,25 +1091,122 @@
 
   .apt-type-selector {
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
 
-  .apt-modal-container {
-    max-height: 94vh;
-    border-radius: 12px;
+  .apt-type-pill {
+    min-height: 58px;
+    padding: 0.65rem 0.45rem;
+    font-size: 0.82rem;
   }
 
-  .apt-modal-footer {
+  .apt-modal-overlay {
+    padding: 0.6rem;
+    align-items: flex-end;
+  }
+
+  .apt-modal-container,
+  .apt-details-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 14px 14px;
+    overflow: hidden;
+  }
+
+  .apt-modal-header {
+    padding: 1rem;
+    position: sticky;
+    top: 0;
+    background: #ffffff;
+    z-index: 3;
+  }
+
+  .apt-modal-title {
+    font-size: 1.12rem;
+  }
+
+  .apt-modal-close-btn {
+    width: 42px;
+    height: 42px;
+    font-size: 1.6rem;
+  }
+
+  .apt-modal-form,
+  .apt-details-body {
+    padding: 1rem;
+    gap: 1rem;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .apt-form-label {
+    font-size: 0.88rem;
+  }
+
+  .apt-form-input,
+  .apt-form-select,
+  .apt-form-textarea {
+    font-size: 16px;
+    min-height: 46px;
+    padding: 0.7rem 0.9rem;
+  }
+
+  .apt-attendees-checklist {
+    max-height: 220px;
+  }
+
+  .apt-attendee-item {
+    min-height: 52px;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .apt-attendee-name {
+    font-size: 0.92rem;
+  }
+
+  .apt-attendee-email {
+    font-size: 0.8rem;
+  }
+
+  .apt-quick-link-btn {
+    min-height: 36px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.82rem;
+  }
+
+  .apt-modal-footer,
+  .apt-details-modal .apt-modal-footer {
     flex-direction: column-reverse;
+    padding: 0.95rem 1rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.6rem;
   }
 
   .apt-modal-footer .apt-btn {
     width: 100%;
-    padding: 0.65rem;
+    min-height: 46px;
+    padding: 0.7rem 1rem;
+    font-size: 0.94rem;
   }
 
   .apt-details-grid {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .apt-details-info-tile {
+    padding: 0.85rem 1rem;
+  }
+
+  .apt-details-val {
+    font-size: 0.94rem;
+  }
+
+  .apt-details-agenda-box {
+    padding: 0.9rem 1rem;
+    font-size: 0.92rem;
   }
 
   .apt-details-host-row {
@@ -1068,11 +1215,13 @@
   }
 
   .apt-cancel-confirm-actions {
-    flex-direction: column;
+    flex-direction: column-reverse;
+    gap: 0.55rem;
   }
 
   .apt-cancel-confirm-actions .apt-btn {
     width: 100%;
+    min-height: 44px;
   }
 }
 

@@ -417,42 +417,6 @@
   display: none;
 }
 
-/* TV Wall Mode Navigation Overrides */
-.app-shell--tv-mode .sidebar {
-  width: 280px;
-  padding: 1.4rem 1.15rem;
-}
-
-.app-shell--tv-mode .sidebar--collapsed {
-  width: 92px;
-  padding: 1.4rem 0.75rem;
-}
-
-.app-shell--tv-mode .sidebar-app-name {
-  font-size: 1.18rem;
-}
-
-.app-shell--tv-mode .sidebar-role-pill {
-  font-size: 0.8rem;
-}
-
-.app-shell--tv-mode .sidebar-link-btn {
-  padding: 0.88rem 1.1rem;
-  font-size: 1.05rem;
-  gap: 0.95rem;
-  border-radius: 16px;
-}
-
-.app-shell--tv-mode .sidebar-nav-icon {
-  width: 23px;
-  height: 23px;
-}
-
-.app-shell--tv-mode .sidebar-badge-count {
-  font-size: 0.82rem;
-  padding: 0.18rem 0.6rem;
-}
-
 /* ==========================================================================
    MOBILE RESPONSIVE NAVIGATION: Clean Mobile Top Bar + Slide-Out Drawer Sidebar
    ========================================================================== */
@@ -465,14 +429,14 @@
     display: flex !important;
   }
 
-  /* 1. Slim, uncluttered mobile header banner */
+  /* 1. Uncluttered, safe-area-aware mobile header bar */
   .mobile-header-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    height: 56px;
-    padding: 0 0.9rem;
+    min-height: calc(60px + env(safe-area-inset-top, 0px));
+    padding: env(safe-area-inset-top, 0px) 0.95rem 0;
     background: linear-gradient(180deg, #251a0a 0%, #36220f 100%);
     border-bottom: 1.5px solid rgba(242, 188, 108, 0.22);
     box-shadow: 0 4px 18px rgba(37, 26, 10, 0.22);
@@ -490,6 +454,7 @@
     cursor: pointer;
     user-select: none;
     min-width: 0;
+    min-height: 44px;
     transition: opacity 0.15s ease;
   }
 
@@ -498,8 +463,8 @@
   }
 
   .mobile-header-logo {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     background: #ffffff;
     border-radius: 9px;
     border: 1.5px solid rgba(242, 188, 108, 0.5);
@@ -527,13 +492,13 @@
   .mobile-header-brand-text {
     display: flex;
     flex-direction: column;
-    gap: 0.12rem;
+    gap: 0.16rem;
     min-width: 0;
   }
 
   .mobile-header-app-name {
     font-weight: 800;
-    font-size: 0.92rem;
+    font-size: 1rem;
     color: #ffffff;
     letter-spacing: -0.01em;
     white-space: nowrap;
@@ -541,14 +506,14 @@
   }
 
   .mobile-header-role-pill {
-    font-size: 0.6rem;
+    font-size: 0.66rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     color: #f2bc6c;
     background: rgba(242, 188, 108, 0.15);
     border: 1px solid rgba(242, 188, 108, 0.3);
-    padding: 0.06rem 0.45rem;
+    padding: 0.08rem 0.5rem;
     border-radius: 999px;
     white-space: nowrap;
     align-self: flex-start;
@@ -558,14 +523,14 @@
   .mobile-header-actions {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     flex-shrink: 0;
   }
 
   .mobile-header-action-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 10px;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
     border: 1px solid rgba(242, 188, 108, 0.25);
     background: rgba(239, 237, 206, 0.08);
     color: #efedce;
@@ -582,8 +547,8 @@
   }
 
   .mobile-header-action-icon {
-    width: 17px;
-    height: 17px;
+    width: 19px;
+    height: 19px;
   }
 
   .mobile-header-action-btn--spinning .mobile-header-action-icon {
@@ -592,11 +557,11 @@
 
   .mobile-hamburger-btn {
     position: relative;
-    width: 38px;
-    height: 38px;
-    border-radius: 11px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
     border: 1.5px solid rgba(242, 188, 108, 0.35);
-    background: rgba(242, 188, 108, 0.12);
+    background: rgba(242, 188, 108, 0.14);
     color: #f2bc6c;
     display: inline-flex;
     align-items: center;
@@ -612,8 +577,8 @@
   }
 
   .mobile-hamburger-icon {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
   }
 
   .mobile-hamburger-badge {
@@ -622,13 +587,13 @@
     right: -4px;
     background: #d6742b;
     color: #ffffff;
-    font-size: 0.62rem;
+    font-size: 0.68rem;
     font-weight: 800;
-    padding: 0.1rem 0.38rem;
+    padding: 0.12rem 0.42rem;
     border-radius: 999px;
     box-shadow: 0 2px 8px rgba(214, 116, 43, 0.5);
     border: 1.5px solid #251a0a;
-    min-width: 17px;
+    min-width: 19px;
     text-align: center;
   }
 
@@ -660,8 +625,8 @@
     bottom: 0 !important;
     height: 100vh !important;
     height: 100dvh !important;
-    width: 285px !important;
-    max-width: 84vw !important;
+    width: 300px !important;
+    max-width: 86vw !important;
     background: linear-gradient(180deg, #251a0a 0%, #36220f 50%, #251a0a 100%) !important;
     border-right: 1.5px solid rgba(242, 188, 108, 0.25) !important;
     border-bottom: none !important;
@@ -669,7 +634,7 @@
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
-    padding: 1.15rem 1rem !important;
+    padding: calc(1.15rem + env(safe-area-inset-top, 0px)) 1rem calc(1.15rem + env(safe-area-inset-bottom, 0px)) !important;
     z-index: 1001 !important;
     transform: translateX(-105%) !important;
     transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease !important;
@@ -691,7 +656,7 @@
     align-items: center !important;
     justify-content: space-between !important;
     gap: 0.5rem !important;
-    padding-bottom: 0.95rem !important;
+    padding-bottom: 1rem !important;
     border-bottom: 1px solid rgba(242, 188, 108, 0.15) !important;
     min-width: 0 !important;
   }
@@ -722,21 +687,21 @@
   }
 
   .sidebar-app-name {
-    font-size: 0.95rem !important;
+    font-size: 1rem !important;
     color: #ffffff !important;
     font-weight: 800 !important;
   }
 
   .sidebar-role-pill {
-    font-size: 0.64rem !important;
+    font-size: 0.68rem !important;
     font-weight: 700 !important;
-    padding: 0.1rem 0.5rem !important;
+    padding: 0.12rem 0.55rem !important;
   }
 
   .sidebar-close-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: 10px;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
     border: 1px solid rgba(242, 188, 108, 0.28);
     background: rgba(239, 237, 206, 0.08);
     color: #efedce;
@@ -744,13 +709,19 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    flex-shrink: 0;
     transition: all 0.2s ease;
+  }
+
+  .sidebar-close-btn svg {
+    width: 20px;
+    height: 20px;
   }
 
   .sidebar-close-btn:hover {
     background: rgba(242, 188, 108, 0.22);
     color: #ffffff;
-    transform: scale(1.08);
+    transform: scale(1.06);
   }
 
   .sidebar-nav {
@@ -758,7 +729,7 @@
     flex-direction: column !important;
     align-items: stretch !important;
     justify-content: flex-start !important;
-    gap: 0.45rem !important;
+    gap: 0.5rem !important;
     margin-top: 1.1rem !important;
     flex: 1 !important;
   }
@@ -766,23 +737,23 @@
   .sidebar-link-btn,
   .sidebar--collapsed .sidebar-link-btn {
     width: 100% !important;
-    padding: 0.75rem 0.95rem !important;
-    font-size: 0.9rem !important;
-    gap: 0.8rem !important;
+    padding: 0.85rem 1rem !important;
+    font-size: 0.96rem !important;
+    gap: 0.85rem !important;
     justify-content: flex-start !important;
     border-radius: 14px !important;
-    min-height: 44px !important;
+    min-height: 48px !important;
   }
 
   .sidebar-nav-icon {
-    width: 20px !important;
-    height: 20px !important;
+    width: 21px !important;
+    height: 21px !important;
     flex-shrink: 0 !important;
   }
 
   .sidebar-link-text {
     display: inline !important;
-    font-size: 0.9rem !important;
+    font-size: 0.96rem !important;
     font-weight: 600 !important;
     white-space: nowrap !important;
   }
@@ -790,20 +761,20 @@
   .sidebar-badge-count {
     margin-left: auto !important;
     position: static !important;
-    font-size: 0.7rem !important;
+    font-size: 0.76rem !important;
     font-weight: 800 !important;
-    padding: 0.15rem 0.55rem !important;
+    padding: 0.18rem 0.6rem !important;
     border-radius: 999px !important;
   }
 
   .sidebar-bottom {
     margin-top: auto !important;
-    padding-top: 0.95rem !important;
+    padding-top: 1rem !important;
     border-top: 1px solid rgba(242, 188, 108, 0.15) !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: stretch !important;
-    gap: 0.65rem !important;
+    gap: 0.7rem !important;
   }
 
   .sidebar-user-card,
@@ -812,32 +783,33 @@
     align-items: center !important;
     justify-content: flex-start !important;
     gap: 0.75rem !important;
-    padding: 0.6rem 0.75rem !important;
+    padding: 0.75rem 0.85rem !important;
     border-radius: 14px !important;
     background: rgba(239, 237, 206, 0.08) !important;
     border: 1px solid rgba(242, 188, 108, 0.2) !important;
   }
 
   .sidebar-user-icon {
-    width: 34px !important;
-    height: 34px !important;
+    width: 38px !important;
+    height: 38px !important;
     border-radius: 11px !important;
-    font-size: 0.76rem !important;
+    font-size: 0.82rem !important;
   }
 
   .sidebar-user-info {
     display: flex !important;
     flex-direction: column !important;
-    line-height: 1.25 !important;
+    line-height: 1.3 !important;
+    min-width: 0 !important;
   }
 
   .sidebar-user-name {
-    font-size: 0.84rem !important;
+    font-size: 0.92rem !important;
     font-weight: 700 !important;
   }
 
   .sidebar-user-email {
-    font-size: 0.68rem !important;
+    font-size: 0.76rem !important;
     color: #f2bc6c !important;
     opacity: 0.85 !important;
   }
@@ -845,14 +817,14 @@
   .sidebar-logout-btn,
   .sidebar--collapsed .sidebar-logout-btn {
     width: 100% !important;
-    height: auto !important;
-    padding: 0.65rem 0.85rem !important;
+    min-height: 46px !important;
+    padding: 0.7rem 0.9rem !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
     gap: 0.5rem !important;
     border-radius: 12px !important;
-    font-size: 0.84rem !important;
+    font-size: 0.92rem !important;
   }
 
   .sidebar-logout-btn span {
@@ -860,7 +832,7 @@
   }
 
   .sidebar-logout-btn .sidebar-nav-icon {
-    width: 18px !important;
-    height: 18px !important;
+    width: 19px !important;
+    height: 19px !important;
   }
 }
