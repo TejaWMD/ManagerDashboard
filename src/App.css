@@ -60,9 +60,7 @@
 .app-body-column--home,
 .app-body-column--kpi,
 .app-body-column--tracking,
-.app-body-column--ratings,
-.app-body-column--my-trello,
-.app-body-column--admin-trello {
+.app-body-column--ratings {
   overflow-y: auto;
   overflow-x: clip;
   height: 100%;
@@ -77,9 +75,7 @@
 .app-main-content--home,
 .app-main-content--kpi,
 .app-main-content--tracking,
-.app-main-content--ratings,
-.app-main-content--my-trello,
-.app-main-content--admin-trello {
+.app-main-content--ratings {
   flex: 1 0 auto;
   min-height: auto;
   height: auto;
@@ -208,9 +204,7 @@
   .app-body-column--queries,
   .app-body-column--kpi,
   .app-body-column--tracking,
-  .app-body-column--ratings,
-  .app-body-column--my-trello,
-  .app-body-column--admin-trello {
+  .app-body-column--ratings {
     flex: 1;
     min-height: 0;
     min-width: 0;
@@ -225,9 +219,7 @@
   .app-main-content--queries,
   .app-main-content--kpi,
   .app-main-content--tracking,
-  .app-main-content--ratings,
-  .app-main-content--my-trello,
-  .app-main-content--admin-trello {
+  .app-main-content--ratings {
     flex: none;
     min-height: auto;
     min-width: 0;

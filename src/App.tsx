@@ -108,8 +108,6 @@ import { TrackingPage } from './components/TrackingPage/TrackingPage';
 import { BookAppointmentModal } from './components/Appointments/BookAppointmentModal';
 import { RescheduleAppointmentModal } from './components/Appointments/RescheduleAppointmentModal';
 import { NotificationModal } from './components/NotificationModal/NotificationModal';
-import { MyTrello } from './components/MyTrello/MyTrello';
-import { AdminTrello } from './components/AdminTrello/AdminTrello';
 import { RatingsPage } from './components/RatingsPage/RatingsPage';
 import sqlSchemaText from '../supabase_schema.sql?raw';
 import './App.css';
@@ -122,8 +120,6 @@ const VALID_PAGE_VIEWS: PageView[] = [
   'queries',
   'kpi',
   'tracking',
-  'my-trello',
-  'admin-trello',
   'ratings',
 ];
 
@@ -248,17 +244,11 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // Protect role-restricted pages: My Trello (AM + Admin) and Ratings/Tracking/Admin Trello (Admin only)
+  // Protect role-restricted pages: Ratings and Tracking (Admin only)
   useEffect(() => {
     if (!currentUser) return;
     if (
-      activePage === 'my-trello' &&
-      currentUser.role !== 'admin' &&
-      currentUser.role !== 'account_manager'
-    ) {
-      setActivePage('home');
-    } else if (
-      (activePage === 'ratings' || activePage === 'tracking' || activePage === 'admin-trello') &&
+      (activePage === 'ratings' || activePage === 'tracking') &&
       currentUser.role !== 'admin'
     ) {
       setActivePage('home');
@@ -2781,37 +2771,6 @@ export const App: React.FC = () => {
               onNavigate={setActivePage}
               onRefresh={handleRefresh}
               isRefreshing={isRefreshing}
-            />
-          ) : activePage === 'my-trello' && (currentUser.role === 'admin' || currentUser.role === 'account_manager') ? (
-            <MyTrello
-              currentUser={currentUser}
-              onLogActivity={(title, details) => {
-                logUserActivity({
-                  userId: currentUser.id,
-                  userName: currentUser.name,
-                  userEmail: currentUser.email,
-                  userRole: currentUser.role,
-                  actionType: 'PAGE_VIEW',
-                  actionTitle: title,
-                  actionDetails: details,
-                });
-              }}
-            />
-          ) : activePage === 'admin-trello' ? (
-            <AdminTrello
-              currentUser={currentUser}
-              allUsers={allUsers}
-              onLogActivity={(title, details) => {
-                logUserActivity({
-                  userId: currentUser.id,
-                  userName: currentUser.name,
-                  userEmail: currentUser.email,
-                  userRole: currentUser.role,
-                  actionType: 'PAGE_VIEW',
-                  actionTitle: title,
-                  actionDetails: details,
-                });
-              }}
             />
           ) : activePage === 'ratings' && currentUser.role === 'admin' ? (
             <RatingsPage
