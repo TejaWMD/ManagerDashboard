@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Query,
   UserAccount,
@@ -11,8 +11,8 @@ import {
   calculateAllUsersRatingStats,
   calculateReceiverOverallRating,
   calculateSenderOverallRating,
-  UserRatingStats,
 } from '../../lib/ratingUtils';
+import { formatTimestamp } from '../../lib/dateUtils';
 import { redirectToMainApp } from '../../lib/sso';
 import wmdLogo from '../../assets/wmd-logo.jpg';
 import './RatingsPage.css';
@@ -48,7 +48,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
-  const [selectedUserStats, setSelectedUserStats] = useState<UserRatingStats | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
   // Admin Rating Edit Modal state
   const [editingQuery, setEditingQuery] = useState<{
@@ -59,12 +59,22 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
   const [remarkInput, setRemarkInput] = useState<string>('');
   const [remarkError, setRemarkError] = useState<string>('');
 
-  const nowMs = useMemo(() => Date.now(), []);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Compute all user rating statistics
   const userStats = useMemo(() => {
     return calculateAllUsersRatingStats(allUsers, queries, nowMs);
   }, [allUsers, queries, nowMs]);
+
+  // Always derive selected user stats from live userStats so Admin edits update modal averages immediately
+  const selectedUserStats = useMemo(() => {
+    if (!selectedUserId) return null;
+    return userStats.find((s) => s.user.id === selectedUserId) || null;
+  }, [selectedUserId, userStats]);
 
   // Filtered users
   const filteredStats = useMemo(() => {
@@ -146,21 +156,21 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
     }
 
     const now = new Date();
-    const nowIso = now.toISOString().replace('T', ' ').substring(0, 19);
+    const nowFormatted = formatTimestamp(now);
     const currentNowMs = now.getTime();
 
     if (editingQuery.targetRole === 'receiver') {
       await onUpdateQuery(editingQuery.query.queryId, {
         adminReceiverRating: ratingInput,
         adminReceiverRemark: remarkInput.trim(),
-        adminReceiverRatedAt: nowIso,
+        adminReceiverRatedAt: nowFormatted,
         adminReceiverRatedAtMs: currentNowMs,
       });
     } else {
       await onUpdateQuery(editingQuery.query.queryId, {
         adminSenderRating: ratingInput,
         adminSenderRemark: remarkInput.trim(),
-        adminSenderRatedAt: nowIso,
+        adminSenderRatedAt: nowFormatted,
         adminSenderRatedAtMs: currentNowMs,
       });
     }
@@ -394,7 +404,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
                       <button
                         type="button"
                         className="ratings-btn-breakdown"
-                        onClick={() => setSelectedUserStats(stat)}
+                        onClick={() => setSelectedUserId(stat.user.id)}
                         title="View individual query ratings & remarks"
                       >
                         Breakdown
@@ -410,7 +420,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
 
       {/* User Rating Breakdown Modal */}
       {selectedUserStats && (
-        <div className="modal-backdrop" onClick={() => setSelectedUserStats(null)}>
+        <div className="modal-backdrop" onClick={() => setSelectedUserId(null)}>
           <div
             className="modal-dialog ratings-breakdown-modal-dialog"
             onClick={(e) => e.stopPropagation()}
@@ -425,7 +435,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
               <button
                 type="button"
                 className="btn-modal-close"
-                onClick={() => setSelectedUserStats(null)}
+                onClick={() => setSelectedUserId(null)}
                 aria-label="Close"
               >
                 ✕
@@ -599,7 +609,7 @@ export const RatingsPage: React.FC<RatingsPageProps> = ({
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => setSelectedUserStats(null)}
+                onClick={() => setSelectedUserId(null)}
               >
                 Close
               </button>

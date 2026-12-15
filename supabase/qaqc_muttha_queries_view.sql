@@ -10,7 +10,8 @@
 --   Run this script once in the ManagerDashboard Supabase SQL Editor.
 -- ============================================================================
 
-CREATE OR REPLACE VIEW public.qaqc_muttha_queries AS
+CREATE OR REPLACE VIEW public.qaqc_muttha_queries
+WITH (security_invoker = true) AS
 SELECT
   query_id,
   account_manager_id,

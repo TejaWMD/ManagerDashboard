@@ -541,7 +541,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
               managerRemarkTitle: finalDesc,
               managerRemark: finalDesc,
             }
-          : null
+          : prev
       );
 
       setNewMgrRemarkText('');
@@ -584,7 +584,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
               accountManagerRemarkTitle: finalDesc,
               accountManagerRemark: finalDesc,
             }
-          : null
+          : prev
       );
 
       setNewSenderRemarkText('');
@@ -963,6 +963,8 @@ export const QueryPage: React.FC<QueryPageProps> = ({
       );
       setModalMgrRemarkSaveSuccess(false);
       setModalSenderRemarkSaveSuccess(false);
+      setNewMgrRemarkText('');
+      setNewSenderRemarkText('');
 
       // Default remark tab based on role
       setActiveRemarkTab(belongsToAccountManager(activeViewingQuery, currentUser) ? 'sender' : 'manager');
@@ -988,9 +990,11 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     activeViewingQuery?.queryId,
     activeViewingQuery?.queryTitle,
     activeViewingQuery?.queryText,
-    activeViewingQuery?.attachments?.length,
-    activeViewingQuery?.managerAttachments?.length,
+    activeViewingQuery?.attachments,
+    activeViewingQuery?.managerAttachments,
+    activeViewingQuery?.ccUsers,
     isEditingDescription,
+    isEditingModalCc,
     hasUnsavedDetailChanges,
     currentUser,
   ]);
@@ -1039,7 +1043,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
         if (filterStatus === 'Urgent' && !c.isUrgent) return false;
         if (filterStatus === 'Completed' && !done) return false;
         if (filterStatus === 'Pending' && !pendingUnder48h) return false;
-        if (filterStatus === 'ExtensionPending' && c.extensionStatus !== 'PENDING') return false;
+        if (filterStatus === 'ExtensionPending' && (done || c.extensionStatus !== 'PENDING')) return false;
         if (filterStatus === 'Delayed' && !delayed) return false;
         if (filterStatus === 'Unchecked' && (c.managerDone || c.accountManagerDone)) return false;
         if (filterStatus === 'ManagerDone' && (!c.managerDone || c.accountManagerDone)) return false;
@@ -1151,10 +1155,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
       }
     }
 
-    const hasExistingMgrRemark = Boolean(
-      (item.managerRemarkTitle && item.managerRemarkTitle.trim()) ||
-        (item.managerRemark && item.managerRemark.trim())
-    );
+    const hasExistingMgrRemark = hasManagerRemark(item);
     if (nextManagerDone && !hasExistingMgrRemark) {
       setRemarkModalQuery(item);
       setMandatoryRemarkTitleDraft('');
@@ -1189,8 +1190,12 @@ export const QueryPage: React.FC<QueryPageProps> = ({
       createdAt: formatDateTime(new Date(), false),
       createdAtMs: Date.now(),
     };
-    const updatedRemarks = [...(remarkModalQuery.remarks || []), newRmk];
-    await onUpdateQuery(remarkModalQuery.queryId, {
+    const liveTarget =
+      queries.find(
+        (q) => q.queryId.toUpperCase() === remarkModalQuery.queryId.toUpperCase()
+      ) || remarkModalQuery;
+    const updatedRemarks = [...(liveTarget.remarks || []), newRmk];
+    await onUpdateQuery(liveTarget.queryId, {
       remarks: updatedRemarks,
       managerRemarkTitle: trimmedTitle || trimmedDesc,
       managerRemark: trimmedDesc,
@@ -1211,10 +1216,15 @@ export const QueryPage: React.FC<QueryPageProps> = ({
     if (isQueryDone(item) || item.accountManagerDone) return;
     if (!item.managerDone) return;
 
-    if (!item.accountManagerDone && (!item.rating || item.rating < 1)) {
+    const hasSenderRating =
+      (typeof item.senderReceiverRating === 'number' && item.senderReceiverRating >= 1) ||
+      (typeof item.rating === 'number' && item.rating >= 1);
+    if (!item.accountManagerDone && !hasSenderRating) {
       setRatingModalQuery(item);
       setRatingInput(0);
       setRatingHover(0);
+      setRatingRemarkInput('');
+      setRatingRemarkError('');
       setRatingModalCompleteOnSubmit(true);
       return;
     }
@@ -1290,7 +1300,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
           <span className="table-status-pill table-status-pill--pending">Pending</span>
         )}
 
-        {item.extensionStatus === 'PENDING' && (
+        {!completed && item.extensionStatus === 'PENDING' && (
           <span
             className="table-status-pill table-status-pill--ext-pending"
             onClick={
@@ -1299,7 +1309,7 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                     e.stopPropagation();
                     if (isSender || isAdmin) {
                       setExtensionReviewModalQuery(item);
-                    } else {
+                    } else if (belongsToManager(item, currentUser)) {
                       openExtensionModal(item);
                     }
                   }
@@ -2549,17 +2559,21 @@ export const QueryPage: React.FC<QueryPageProps> = ({
                         ? `${activeViewingLinkedAppointment.id} (${activeViewingLinkedAppointment.scheduledAt})`
                         : activeViewingQuery.linkedAppointmentId}
                     </span>
-                    <button
-                      type="button"
-                      className="btn-meta-edit-cc"
-                      onClick={async () => {
-                        if (window.confirm('Unlink appointment?')) {
-                          await onUpdateQuery(activeViewingQuery.queryId, { linkedAppointmentId: null });
-                        }
-                      }}
-                    >
-                      Unlink
-                    </button>
+                    {(currentUser.role === 'admin' ||
+                      belongsToAccountManager(activeViewingQuery, currentUser) ||
+                      belongsToManager(activeViewingQuery, currentUser)) && (
+                      <button
+                        type="button"
+                        className="btn-meta-edit-cc"
+                        onClick={async () => {
+                          if (window.confirm('Unlink appointment?')) {
+                            await onUpdateQuery(activeViewingQuery.queryId, { linkedAppointmentId: null });
+                          }
+                        }}
+                      >
+                        Unlink
+                      </button>
+                    )}
                   </div>
                 )}
                 {modalCcSaveSuccess && <div className="query-view-save-toast">✅ CC updated</div>}

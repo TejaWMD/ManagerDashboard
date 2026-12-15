@@ -29,7 +29,7 @@ function drawFaviconWithDot(img: HTMLImageElement | null, count: number): string
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return baseFaviconHref || '/wmd-logo.jpg';
+  if (!ctx) return baseFaviconHref || './wmd-logo.jpg';
 
   // Draw base icon or fallback background
   if (img && img.complete && img.naturalWidth > 0) {
@@ -100,7 +100,7 @@ function applyTabNotificationDot(): void {
   const link = getFaviconLinkElement();
   if (!link) return;
 
-  const iconSrc = baseFaviconHref || link.href || '/wmd-logo.jpg';
+  const iconSrc = baseFaviconHref || link.href || './wmd-logo.jpg';
 
   if (cachedFaviconImg && cachedFaviconImg.complete && cachedFaviconImg.naturalWidth > 0) {
     link.href = drawFaviconWithDot(cachedFaviconImg, unreadTabNotificationCount);
@@ -236,7 +236,7 @@ function shouldSuppressUrgentAlert(
       }
     }
 
-    const queriesRaw = localStorage.getItem('wm_portal_queries_v4');
+    const queriesRaw = localStorage.getItem('wm_portal_queries_v6');
     if (queriesRaw) {
       const queries = JSON.parse(queriesRaw);
       if (Array.isArray(queries)) {
@@ -272,6 +272,8 @@ export function showTabNotificationDot(): void {
   applyTabNotificationDot();
 }
 
+let sharedAudioContext: AudioContext | null = null;
+
 // Play a lightweight, pleasant audio chime using Web Audio API
 export function playNotificationChime(): void {
   try {
@@ -283,7 +285,10 @@ export function playNotificationChime(): void {
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioContextClass) return;
 
-    const ctx = new AudioContextClass();
+    if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+      sharedAudioContext = new AudioContextClass();
+    }
+    const ctx = sharedAudioContext;
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }

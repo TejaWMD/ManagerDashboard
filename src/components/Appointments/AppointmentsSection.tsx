@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Appointment,
   belongsToAppointment,
@@ -54,14 +54,22 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
   const [filterTab, setFilterTab] = useState<'upcoming' | 'action_needed' | 'all'>('upcoming');
   const [actionInProgressId, setActionInProgressId] = useState<string | null>(null);
   const [selectedAptForDetails, setSelectedAptForDetails] = useState<Appointment | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  // Synchronize selected appointment with live updates in appointments list
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    setFilterTab('upcoming');
+    setSelectedAptForDetails(null);
+  }, [currentUser.id]);
+
+  // Synchronize selected appointment with live updates (close if deleted from DB)
   const activeSelectedApt = useMemo(() => {
     if (!selectedAptForDetails) return null;
-    return (
-      appointments.find((a) => a.id === selectedAptForDetails.id) ||
-      selectedAptForDetails
-    );
+    return appointments.find((a) => a.id === selectedAptForDetails.id) || null;
   }, [appointments, selectedAptForDetails]);
 
   // Filter appointments visible to current user (Admin sees all, AM/Manager see their own)
@@ -76,8 +84,8 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
 
   // Count upcoming
   const upcomingCount = useMemo(() => {
-    return userAppointments.filter((apt) => isAppointmentUpcoming(apt)).length;
-  }, [userAppointments]);
+    return userAppointments.filter((apt) => isAppointmentUpcoming(apt, nowMs)).length;
+  }, [userAppointments, nowMs]);
 
   // Filtered list based on active sub-tab
   const filteredAppointments = useMemo(() => {
@@ -86,13 +94,13 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
     list.sort((a, b) => a.scheduledAtMs - b.scheduledAtMs);
 
     if (filterTab === 'upcoming') {
-      return list.filter((apt) => isAppointmentUpcoming(apt));
+      return list.filter((apt) => isAppointmentUpcoming(apt, nowMs));
     }
     if (filterTab === 'action_needed') {
       return list.filter((apt) => isAppointmentActionNeeded(apt, currentUser));
     }
     return list;
-  }, [userAppointments, filterTab, currentUser]);
+  }, [userAppointments, filterTab, currentUser, nowMs]);
 
   const handleAction = async (
     id: string,
@@ -113,8 +121,7 @@ export const AppointmentsSection: React.FC<AppointmentsSectionProps> = ({
 
   // Relative timing tag: "Today", "Tomorrow", "In 3h", or "Past"
   const getRelativeTimeBadge = (scheduledAtMs: number) => {
-    const now = Date.now();
-    const diffMs = scheduledAtMs - now;
+    const diffMs = scheduledAtMs - nowMs;
     const diffHours = Math.round(diffMs / (1000 * 60 * 60));
 
     if (diffMs < -60 * 60 * 1000) {

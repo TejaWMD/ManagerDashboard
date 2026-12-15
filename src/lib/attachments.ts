@@ -145,13 +145,45 @@ export async function readFileAsAttachment(file: File): Promise<QueryAttachment>
 export async function uploadOrReadAttachment(file: File): Promise<QueryAttachment> {
   const uniqueId = `att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+  // Compress large raster images BEFORE uploading to Storage so >2MB images shrink cleanly
+  // and never leave orphaned oversized files in Storage
+  let fileToUpload: Blob = file;
+  let effectiveSize = file.size;
+  let effectiveType = file.type || 'application/octet-stream';
+  let precompressedDataUrl: string | null = null;
+
+  if (isCompressibleImage(file) && file.size > IMAGE_COMPRESS_THRESHOLD_BYTES) {
+    const compressed = await compressImageFile(file);
+    if (compressed && compressed.byteSize < file.size) {
+      fileToUpload = dataUrlToBlob(compressed.dataUrl);
+      effectiveSize = compressed.byteSize;
+      effectiveType = compressed.mimeType;
+      precompressedDataUrl = compressed.dataUrl;
+    }
+  }
+
+  if (effectiveSize > MAX_FILE_SIZE_BYTES) {
+    return {
+      id: uniqueId,
+      name: file.name,
+      size: effectiveSize,
+      type: effectiveType,
+      url: '',
+      uploadedAt: new Date().toISOString(),
+    };
+  }
+
   try {
     const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const storagePath = `docs/${Date.now()}_${uniqueId}_${cleanName}`;
 
     const { data, error } = await supabase.storage
       .from('query-attachments')
-      .upload(storagePath, file, { cacheControl: '3600', upsert: true });
+      .upload(storagePath, fileToUpload, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: effectiveType,
+      });
 
     if (!error && data?.path) {
       const { data: pubData } = supabase.storage
@@ -162,8 +194,8 @@ export async function uploadOrReadAttachment(file: File): Promise<QueryAttachmen
         return {
           id: uniqueId,
           name: file.name,
-          size: file.size,
-          type: file.type || 'application/octet-stream',
+          size: effectiveSize,
+          type: effectiveType,
           url: pubData.publicUrl,
           uploadedAt: new Date().toISOString(),
         };
@@ -173,7 +205,18 @@ export async function uploadOrReadAttachment(file: File): Promise<QueryAttachmen
     // Supabase Storage bucket not provisioned yet; fallback smoothly to Base64
   }
 
-  // Graceful fallback to client-side compressed Base64
+  if (precompressedDataUrl) {
+    return {
+      id: uniqueId,
+      name: file.name,
+      size: effectiveSize,
+      type: effectiveType,
+      url: precompressedDataUrl,
+      uploadedAt: new Date().toISOString(),
+    };
+  }
+
+  // Graceful fallback to client-side Base64
   return readFileAsAttachment(file);
 }
 

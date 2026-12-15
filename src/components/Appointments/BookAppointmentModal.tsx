@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Appointment,
   AppointmentAttendee,
@@ -87,33 +87,45 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
     receivingManagerId && currentUser.id === receivingManagerId
   );
 
-  // Initialize or reset form when modal opens
+  const queriesRef = useRef(queries);
+  queriesRef.current = queries;
+  const candidateUsersRef = useRef(candidateUsers);
+  candidateUsersRef.current = candidateUsers;
+  const appointmentToEditRef = useRef(appointmentToEdit);
+  appointmentToEditRef.current = appointmentToEdit;
+
+  // Initialize or reset form ONLY when modal opens or the target edit/preselect changes
+  // (never when realtime queries/users arrive while the user is actively typing!)
   useEffect(() => {
     if (isOpen) {
       setErrorMessage(null);
       setIsSubmitting(false);
       setUserSearchQuery('');
 
-      if (appointmentToEdit) {
+      const editApt = appointmentToEditRef.current;
+      const latestQueries = queriesRef.current;
+      const latestCandidates = candidateUsersRef.current;
+
+      if (editApt) {
         // Edit mode pre-population
-        setTitle(appointmentToEdit.title);
-        setAgenda(appointmentToEdit.agenda || '');
-        setMeetingType(appointmentToEdit.meetingType || 'Online Call');
-        setMeetingLocation(appointmentToEdit.meetingLocation || '');
-        setSelectedQueryId(appointmentToEdit.queryId || '');
+        setTitle(editApt.title);
+        setAgenda(editApt.agenda || '');
+        setMeetingType(editApt.meetingType || 'Online Call');
+        setMeetingLocation(editApt.meetingLocation || '');
+        setSelectedQueryId(editApt.queryId || '');
 
         const existingAttendeeIds =
-          Array.isArray(appointmentToEdit.attendees) && appointmentToEdit.attendees.length > 0
-            ? appointmentToEdit.attendees.map((a) => a.id)
-            : appointmentToEdit.receiverId
-            ? [appointmentToEdit.receiverId]
+          Array.isArray(editApt.attendees) && editApt.attendees.length > 0
+            ? editApt.attendees.map((a) => a.id)
+            : editApt.receiverId
+            ? [editApt.receiverId]
             : [];
 
         // If the appointment is linked to a query, ensure the receiving manager is present in attendees
-        let resolvedAttendeeIds = [...existingAttendeeIds];
-        if (appointmentToEdit.queryId) {
-          const linkedQ = queries.find((q) => q.queryId === appointmentToEdit.queryId);
-          if (linkedQ && appointmentToEdit.requesterId !== linkedQ.managerId) {
+        const resolvedAttendeeIds = [...existingAttendeeIds];
+        if (editApt.queryId) {
+          const linkedQ = latestQueries.find((q) => q.queryId === editApt.queryId);
+          if (linkedQ && editApt.requesterId !== linkedQ.managerId) {
             if (!resolvedAttendeeIds.includes(linkedQ.managerId)) {
               resolvedAttendeeIds.push(linkedQ.managerId);
             }
@@ -123,8 +135,8 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
 
         // Convert scheduledAt to ISO local for datetime-local input
         const baseDate = new Date(
-          appointmentToEdit.scheduledAtMs ||
-            parseDateToMs(appointmentToEdit.scheduledAt) ||
+          editApt.scheduledAtMs ||
+            parseDateToMs(editApt.scheduledAt) ||
             Date.now()
         );
         const isoLocal = new Date(
@@ -137,15 +149,15 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
         // New Appointment mode
         if (preselectedUserId) {
           setSelectedUserIds([preselectedUserId]);
-        } else if (candidateUsers.length > 0) {
-          setSelectedUserIds([candidateUsers[0].id]);
+        } else if (latestCandidates.length > 0) {
+          setSelectedUserIds([latestCandidates[0].id]);
         } else {
           setSelectedUserIds([]);
         }
 
         if (preselectedQueryId) {
           setSelectedQueryId(preselectedQueryId);
-          const q = queries.find((item) => item.queryId === preselectedQueryId);
+          const q = latestQueries.find((item) => item.queryId === preselectedQueryId);
           if (q) {
             setTitle(`Discussion: ${q.queryTitle || q.queryText.slice(0, 40)}`);
             // Requirement 2: The receiving manager of the query must be one of the attendees
@@ -178,11 +190,9 @@ export const BookAppointmentModal: React.FC<BookAppointmentModalProps> = ({
     }
   }, [
     isOpen,
-    appointmentToEdit,
+    appointmentToEdit?.id,
     preselectedQueryId,
     preselectedUserId,
-    candidateUsers,
-    queries,
     currentUser.id,
   ]);
 

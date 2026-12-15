@@ -68,7 +68,7 @@ const headers = {
 
 const DELAY_THRESHOLD_MS = 24 * 60 * 60 * 1000; // 24 hours
 const URGENT_REMARK_THRESHOLD_MS = 60 * 60 * 1000; // 1 hour
-const STALE_PRESENCE_MS = 12 * 60 * 60 * 1000; // 12 hours
+const STALE_PRESENCE_MS = 15 * 60 * 1000; // 15 minutes
 
 async function fetchTable(table, queryParams = 'select=*') {
   const url = `${SUPABASE_URL}/rest/v1/${table}?${queryParams}`;
@@ -179,20 +179,23 @@ async function main() {
   let appointments = [];
   let activities = [];
   let presences = [];
+  let pushSubscriptions = [];
 
   try {
-    [users, queries, appointments, activities, presences] = await Promise.all([
+    [users, queries, appointments, activities, presences, pushSubscriptions] = await Promise.all([
       fetchTable('users', 'select=*'),
       fetchTable('queries', 'select=*&order=created_at_ms.desc'),
       fetchTable('appointments', 'select=*&order=created_at_ms.desc'),
       fetchTable('user_activities', 'select=*&order=created_at_ms.desc&limit=500'),
       fetchTable('user_presence', 'select=*'),
+      fetchTable('push_subscriptions', 'select=id,user_id,endpoint,created_at&order=created_at.desc'),
     ]);
     console.log(`  OK - users: ${users.length} rows`);
     console.log(`  OK - queries: ${queries.length} rows`);
     console.log(`  OK - appointments: ${appointments.length} rows`);
     console.log(`  OK - user_activities (latest 500): ${activities.length} rows`);
     console.log(`  OK - user_presence: ${presences.length} rows`);
+    console.log(`  OK - push_subscriptions: ${pushSubscriptions.length} rows`);
   } catch (err) {
     console.error(`  ERROR - Database check failed: ${err.message}`);
     process.exit(1);
@@ -201,6 +204,7 @@ async function main() {
   // 3. Deep Data Freshness & Stale Record Audit + Auto-Repair
   console.log('\n[3/3] Data Freshness, Sync & Stale Data Audit:');
 
+  const userMap = new Map(users.map((u) => [u.id, u]));
   const userIds = new Set(users.map((u) => u.id));
   const queryIds = new Set(queries.map((q) => String(q.query_id || '').trim().toUpperCase()));
   const appointmentIds = new Set(appointments.map((a) => String(a.id || '').trim().toUpperCase()));
@@ -232,6 +236,35 @@ async function main() {
       warnings.push(
         `Status mismatch on Query ${qId}: status="${q.status}", manager_done=${q.manager_done}, account_manager_done=${q.account_manager_done}.`
       );
+    }
+
+    // Clear stale PENDING extension on completed queries
+    if (isCompletedByStatus && q.extension_status === 'PENDING') {
+      await patchTable('queries', `query_id=eq.${encodeURIComponent(q.query_id)}`, {
+        extension_status: 'NONE',
+      });
+      repairs.push(`Auto-cleared stale PENDING extension on completed Query ${qId}.`);
+    }
+
+    // Sync drifted sender/receiver names or emails against live public.users
+    const senderUser = userMap.get(q.account_manager_id);
+    const receiverUser = userMap.get(q.manager_id);
+    const driftPatch = {};
+    if (senderUser) {
+      if (q.account_manager_name !== senderUser.name) driftPatch.account_manager_name = senderUser.name;
+      if (String(q.account_manager_email || '').toLowerCase() !== String(senderUser.email || '').toLowerCase()) {
+        driftPatch.account_manager_email = senderUser.email;
+      }
+    }
+    if (receiverUser) {
+      if (q.manager_name !== receiverUser.name) driftPatch.manager_name = receiverUser.name;
+      if (String(q.manager_email || '').toLowerCase() !== String(receiverUser.email || '').toLowerCase()) {
+        driftPatch.manager_email = receiverUser.email;
+      }
+    }
+    if (Object.keys(driftPatch).length > 0) {
+      await patchTable('queries', `query_id=eq.${encodeURIComponent(q.query_id)}`, driftPatch);
+      repairs.push(`Auto-synced drifted user metadata on Query ${qId}.`);
     }
 
     // Check if DB is_delayed column is stale vs actual SLA deadline for pending queries
@@ -280,9 +313,13 @@ async function main() {
     }
   }
 
-  // 3b. Stale activity logs referencing deleted queries or appointments
+  // 3b. Stale activity logs referencing deleted queries, appointments, or removed users
   const orphanedActivityTargets = new Set();
+  const orphanedActivityUsers = new Set();
   for (const act of activities) {
+    if (act.user_id && !userIds.has(act.user_id)) {
+      orphanedActivityUsers.add(act.user_id);
+    }
     const targetId = String(act.target_id || '').trim().toUpperCase();
     if (targetId.startsWith('QRY-') && !queryIds.has(targetId)) {
       orphanedActivityTargets.add(targetId);
@@ -294,18 +331,43 @@ async function main() {
     await deleteFromTable('user_activities', `target_id=eq.${encodeURIComponent(orphanTarget)}`);
     repairs.push(`Auto-deleted stale user_activities referencing deleted item ${orphanTarget}.`);
   }
+  for (const orphanUser of orphanedActivityUsers) {
+    await deleteFromTable('user_activities', `user_id=eq.${encodeURIComponent(orphanUser)}`);
+    repairs.push(`Auto-deleted stale user_activities for removed user ${orphanUser}.`);
+  }
 
-  // 3c. Stale online user presence (> 12 hours without heartbeat while still marked is_online = true)
+  // 3c. Orphaned or stale online user presence (> 15 minutes without heartbeat while marked is_online = true)
   for (const p of presences) {
+    if (!userIds.has(p.user_id)) {
+      await deleteFromTable('user_presence', `user_id=eq.${encodeURIComponent(p.user_id)}`);
+      repairs.push(`Auto-deleted orphaned user_presence for removed user ${p.user_name} (${p.user_id}).`);
+      continue;
+    }
     const lastSeenMs = Number(p.last_seen_at_ms) || 0;
     if (p.is_online && lastSeenMs > 0 && nowMs - lastSeenMs > STALE_PRESENCE_MS) {
-      const hoursAgo = ((nowMs - lastSeenMs) / 3600000).toFixed(1);
+      const minsAgo = Math.round((nowMs - lastSeenMs) / 60000);
       await patchTable('user_presence', `user_id=eq.${encodeURIComponent(p.user_id)}`, {
         is_online: false,
       });
       repairs.push(
-        `Auto-cleared stale is_online=true for ${p.user_name} (${p.user_id}, last seen ${hoursAgo}h ago).`
+        `Auto-cleared stale is_online=true for ${p.user_name} (${p.user_id}, last seen ${minsAgo}m ago).`
       );
+    }
+  }
+
+  // 3d. Deduplicate shared push_subscriptions endpoints across multiple users (keep newest)
+  const seenEndpoints = new Set();
+  for (const sub of pushSubscriptions) {
+    if (!userIds.has(sub.user_id)) {
+      await deleteFromTable('push_subscriptions', `id=eq.${encodeURIComponent(sub.id)}`);
+      repairs.push(`Auto-deleted orphaned push_subscription #${sub.id} for removed user ${sub.user_id}.`);
+      continue;
+    }
+    if (seenEndpoints.has(sub.endpoint)) {
+      await deleteFromTable('push_subscriptions', `id=eq.${encodeURIComponent(sub.id)}`);
+      repairs.push(`Auto-deleted duplicate shared-device push_subscription #${sub.id} (${sub.user_id}).`);
+    } else {
+      seenEndpoints.add(sub.endpoint);
     }
   }
 

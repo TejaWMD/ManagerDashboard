@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   isAdminOrSuperadmin,
   Query,
@@ -42,13 +42,19 @@ export const KPIPage: React.FC<KPIPageProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const hasRefreshedOnMountRef = useRef<boolean>(false);
 
-  // Automatically refresh all historical queries straight from Supabase on mount
+  // Automatically refresh all historical queries straight from Supabase once on mount
   useEffect(() => {
-    if (onRefreshQueries) {
+    if (onRefreshQueries && !hasRefreshedOnMountRef.current) {
+      hasRefreshedOnMountRef.current = true;
       onRefreshQueries().catch(() => {});
     }
   }, [onRefreshQueries]);
+
+  useEffect(() => {
+    setSelectedManagerId('ALL');
+  }, [currentUser.id, timeWindow]);
 
   // Keep live SLA/overdue calculations up to date on KPI screen
   useEffect(() => {
@@ -260,7 +266,7 @@ export const KPIPage: React.FC<KPIPageProps> = ({
                 ? Math.round((stat.overdueCount / stat.totalAssigned) * 100)
                 : 0;
             const inProgressPct =
-              stat.totalAssigned > 0
+              stat.totalAssigned > 0 && stat.inProgressCount > 0
                 ? Math.max(0, 100 - onTimePct - latePct - overduePct)
                 : 0;
 

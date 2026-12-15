@@ -45,10 +45,22 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen) {
-      setFeedback(null);
-      refreshStatus();
-    }
+    if (!isOpen) return;
+    let cancelled = false;
+    setFeedback(null);
+    setChecking(true);
+    checkPushStatus(currentUser.id)
+      .then((status) => {
+        if (cancelled) return;
+        setWebPermission(status.permission);
+        setIsRegisteredInDb(status.isRegisteredInDb);
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, currentUser.id]);
 
   if (!isOpen) return null;
@@ -260,7 +272,7 @@ export const NotificationModal: React.FC<NotificationModalProps> = ({
               {currentUser.role === 'manager' && (
                 <>
                   <li>New &amp; urgent queries assigned to you</li>
-                  <li>24h urgent reminders until closed</li>
+                  <li>10-minute urgent reminders until resolved</li>
                   <li>Sender remarks, verifications &amp; SLA delays</li>
                 </>
               )}

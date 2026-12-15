@@ -21,7 +21,7 @@ import {
   UserActivity,
   UserPresence,
 } from './types';
-import { AUTHORIZED_USERS, getStoredCustomUsers } from './data/users';
+import { AUTHORIZED_USERS } from './data/users';
 import { INITIAL_QUERIES } from './data/initialQueries';
 import {
   QueryRow,
@@ -61,6 +61,7 @@ import {
   readCachedActivities,
   readCachedPresences,
   setUserOffline,
+  setUserOfflineBeacon,
   updateUserPresence,
   writeCachedActivities,
   writeCachedPresences,
@@ -148,6 +149,7 @@ try {
   localStorage.removeItem('wm_portal_queries_v4');
   localStorage.removeItem('wm_portal_appointments_v1');
   localStorage.removeItem('wm_portal_appointments_v2');
+  localStorage.removeItem('wm_portal_custom_users_v1');
 } catch {
   // Ignore storage errors
 }
@@ -190,17 +192,7 @@ export const App: React.FC = () => {
     }
   }, [activePage]);
   const [tvMode, setTvMode] = useState<boolean>(false);
-  const [allUsers, setAllUsers] = useState<UserAccount[]>(() => {
-    const custom = getStoredCustomUsers();
-    const map = new Map<string, UserAccount>();
-    AUTHORIZED_USERS.forEach((u) => map.set(u.email.toLowerCase(), u));
-    custom.forEach((u) => {
-      if (!map.has(u.email.toLowerCase())) {
-        map.set(u.email.toLowerCase(), u);
-      }
-    });
-    return Array.from(map.values());
-  });
+  const [allUsers, setAllUsers] = useState<UserAccount[]>(AUTHORIZED_USERS);
   const [isNotifModalOpen, setIsNotifModalOpen] = useState<boolean>(false);
 
   const [queries, setQueries] = useState<Query[]>(INITIAL_QUERIES);
@@ -225,6 +217,8 @@ export const App: React.FC = () => {
   // Keep fresh references for realtime subscription closures
   const currentUserRef = useRef<UserAccount | null>(currentUser);
   currentUserRef.current = currentUser;
+  const activePageRef = useRef<PageView>(activePage);
+  activePageRef.current = activePage;
   const allUsersRef = useRef<UserAccount[]>(allUsers);
   allUsersRef.current = allUsers;
   const queriesRef = useRef<Query[]>(queries);
@@ -234,15 +228,55 @@ export const App: React.FC = () => {
   const presencesRef = useRef<Record<string, UserPresence>>(presences);
   presencesRef.current = presences;
 
-  // Initialize Service Worker for Web Push and fetch updated user phone & keys
+  const syncUsersAndSession = useCallback(async (): Promise<UserAccount[] | null> => {
+    const users = await fetchUsersFromDb();
+    if (users && users.length > 0) {
+      setAllUsers(users);
+      const active = currentUserRef.current;
+      if (active) {
+        const liveMatch = users.find(
+          (u) =>
+            u.id.toLowerCase() === active.id.toLowerCase() ||
+            u.email.toLowerCase() === active.email.toLowerCase()
+        );
+        if (
+          liveMatch &&
+          (liveMatch.id !== active.id ||
+            liveMatch.name !== active.name ||
+            liveMatch.email !== active.email ||
+            liveMatch.role !== active.role ||
+            liveMatch.roleLabel !== active.roleLabel ||
+            liveMatch.avatarInitials !== active.avatarInitials ||
+            (liveMatch.phone || '') !== (active.phone || ''))
+        ) {
+          const refreshedUser: UserAccount = {
+            ...active,
+            id: liveMatch.id,
+            name: liveMatch.name,
+            email: liveMatch.email,
+            role: liveMatch.role,
+            roleLabel: liveMatch.roleLabel,
+            avatarInitials: liveMatch.avatarInitials,
+            phone: liveMatch.phone || active.phone || '',
+          };
+          setCurrentUser(refreshedUser);
+          try {
+            sessionStorage.setItem(STORAGE_KEY_SESSION, JSON.stringify(refreshedUser));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      }
+      return users;
+    }
+    return null;
+  }, []);
+
+  // Initialize Service Worker for Web Push and fetch live users from Supabase
   useEffect(() => {
     registerServiceWorker();
-    fetchUsersFromDb().then((users) => {
-      if (users && users.length > 0) {
-        setAllUsers(users);
-      }
-    });
-  }, []);
+    syncUsersAndSession().catch(() => {});
+  }, [syncUsersAndSession]);
 
   // Protect role-restricted pages: Ratings and Tracking (Admin only)
   useEffect(() => {
@@ -467,17 +501,13 @@ export const App: React.FC = () => {
       }
 
       // 2. Fetch fresh data from Supabase in parallel
-      const [freshQueries, freshAppointments, freshPresences, freshUsers] =
+      const [freshQueries, freshAppointments] =
         await Promise.all([
           loadQueries(),
           loadAppointments(),
           loadPresences(),
-          fetchUsersFromDb().catch(() => null),
+          syncUsersAndSession().catch(() => null),
         ]);
-
-      if (freshUsers && freshUsers.length > 0) {
-        setAllUsers(freshUsers);
-      }
 
       // 3. Sync activities with fresh queries and appointments
       await loadActivities(freshQueries, freshAppointments);
@@ -517,7 +547,9 @@ export const App: React.FC = () => {
         setIsRefreshing(false);
       }, 450);
     }
-  }, [loadQueries, loadAppointments, loadActivities, loadPresences]);
+  }, [loadQueries, loadAppointments, loadActivities, loadPresences, syncUsersAndSession]);
+
+  const handleLoadAllQueries = useCallback(() => loadQueries(true), [loadQueries]);
 
   const purgeDeletedQueryLocally = useCallback((deletedId: string) => {
     const normId = (deletedId || '').trim().toUpperCase();
@@ -644,22 +676,35 @@ export const App: React.FC = () => {
               }
             }
 
+            invalidateQueryAttachmentsCache(updated.queryId);
+
             setQueries((prev) => {
-              const next = prev.map((c) => {
-                if (c.queryId.toUpperCase() !== updated.queryId.toUpperCase()) return c;
-                return {
-                  ...c,
-                  ...updated,
-                  attachments:
-                    updated.attachments && updated.attachments.length > 0
-                      ? updated.attachments
-                      : c.attachments || [],
-                  managerAttachments:
-                    updated.managerAttachments && updated.managerAttachments.length > 0
-                      ? updated.managerAttachments
-                      : c.managerAttachments || [],
-                };
-              });
+              const exists = prev.some(
+                (c) => c.queryId.toUpperCase() === updated.queryId.toUpperCase()
+              );
+              const next = exists
+                ? prev.map((c) => {
+                    if (c.queryId.toUpperCase() !== updated.queryId.toUpperCase()) return c;
+                    return {
+                      ...c,
+                      ...updated,
+                      attachments:
+                        updated.attachments && updated.attachments.length > 0
+                          ? updated.attachments
+                          : 'attachments' in (payload.new as QueryRow) &&
+                            (payload.new as QueryRow).attachments === null
+                          ? []
+                          : c.attachments || [],
+                      managerAttachments:
+                        updated.managerAttachments && updated.managerAttachments.length > 0
+                          ? updated.managerAttachments
+                          : 'manager_attachments' in (payload.new as QueryRow) &&
+                            (payload.new as QueryRow).manager_attachments === null
+                          ? []
+                          : c.managerAttachments || [],
+                    };
+                  })
+                : [updated, ...prev];
               persistQueriesCache(next);
               return next;
             });
@@ -846,14 +891,26 @@ export const App: React.FC = () => {
       )
       .subscribe();
 
-    // Realtime channel for live user activities (DB changes)
+    // Realtime channel for live users (additions, profile updates, deactivations, deletions)
+    const usersChannel = supabase
+      .channel('public:users')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'users' },
+        () => {
+          syncUsersAndSession().catch(() => {});
+        }
+      )
+      .subscribe();
+
+    // Realtime channel for live user activities (DB changes: INSERT, UPDATE, DELETE)
     const activityChannel = supabase
       .channel('public:user_activities')
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'user_activities' },
+        { event: '*', schema: 'public', table: 'user_activities' },
         (payload) => {
-          if (payload.new) {
+          if (payload.eventType === 'INSERT' && payload.new) {
             const incoming = mapRowToActivity(payload.new as ActivityRow);
             setActivities((prev) => {
               if (prev.some((a) => a.id === incoming.id)) return prev;
@@ -861,19 +918,46 @@ export const App: React.FC = () => {
               writeCachedActivities(next);
               return next;
             });
+          } else if (payload.eventType === 'UPDATE' && payload.new) {
+            const updated = mapRowToActivity(payload.new as ActivityRow);
+            setActivities((prev) => {
+              const next = prev.map((a) => (a.id === updated.id ? updated : a));
+              writeCachedActivities(next);
+              return next;
+            });
+          } else if (payload.eventType === 'DELETE' && payload.old) {
+            const deletedId = (payload.old as { id?: string }).id;
+            if (deletedId) {
+              setActivities((prev) => {
+                const next = prev.filter((a) => a.id !== deletedId);
+                writeCachedActivities(next);
+                return next;
+              });
+            }
           }
         }
       )
       .subscribe();
 
-    // Realtime channel for live user presence (DB changes)
+    // Realtime channel for live user presence (DB changes: INSERT, UPDATE, DELETE)
     const presenceChannel = supabase
       .channel('public:user_presence')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'user_presence' },
         (payload) => {
-          if (payload.new) {
+          if (payload.eventType === 'DELETE' && payload.old) {
+            const deletedUserId = (payload.old as { user_id?: string }).user_id;
+            if (deletedUserId) {
+              setPresences((prev) => {
+                if (!(deletedUserId in prev)) return prev;
+                const next = { ...prev };
+                delete next[deletedUserId];
+                writeCachedPresences(next);
+                return next;
+              });
+            }
+          } else if (payload.new) {
             const incoming = mapRowToPresence(payload.new as PresenceRow);
             setPresences((prev) => {
               const next = { ...prev, [incoming.userId]: incoming };
@@ -1124,6 +1208,7 @@ export const App: React.FC = () => {
       loadQueries();
       loadAppointments();
       loadPresences();
+      syncUsersAndSession().catch(() => {});
     }, 10 * 60 * 1000);
 
     // Window focus & tab visibility sync: throttled with a 2-minute cooldown to prevent refetch loops
@@ -1135,17 +1220,24 @@ export const App: React.FC = () => {
       loadQueries();
       loadAppointments();
       loadPresences();
+      syncUsersAndSession().catch(() => {});
     };
     const handleOnlineSync = () => {
       lastFocusSyncMs = 0;
       handleFocusSync();
     };
+    const handlePageHide = () => {
+      if (currentUserRef.current?.id) {
+        setUserOfflineBeacon(currentUserRef.current.id);
+      }
+    };
     window.addEventListener('focus', handleFocusSync);
     window.addEventListener('online', handleOnlineSync);
+    window.addEventListener('pagehide', handlePageHide);
     const handleVisibilitySync = () => {
       if (document.visibilityState === 'visible') {
         if (currentUserRef.current) {
-          updateUserPresence(currentUserRef.current, activePage, undefined, true);
+          updateUserPresence(currentUserRef.current, activePageRef.current, undefined, true);
         }
         handleFocusSync();
       }
@@ -1156,9 +1248,11 @@ export const App: React.FC = () => {
       clearInterval(backgroundSyncTimer);
       window.removeEventListener('focus', handleFocusSync);
       window.removeEventListener('online', handleOnlineSync);
+      window.removeEventListener('pagehide', handlePageHide);
       document.removeEventListener('visibilitychange', handleVisibilitySync);
       supabase.removeChannel(queryChannel);
       supabase.removeChannel(aptChannel);
+      supabase.removeChannel(usersChannel);
       supabase.removeChannel(activityChannel);
       supabase.removeChannel(presenceChannel);
       window.removeEventListener('wm_activity_logged', handleLocalActivity);
@@ -1168,7 +1262,7 @@ export const App: React.FC = () => {
       }
       window.removeEventListener('storage', handleStorageChange);
     };
-  }, [loadQueries, loadAppointments, loadActivities, loadPresences, purgeDeletedQueryLocally]);
+  }, [loadQueries, loadAppointments, loadActivities, loadPresences, purgeDeletedQueryLocally, syncUsersAndSession]);
 
   // Real-time live presence heartbeat (paused when tab is hidden, relaxed to 3 minutes to reduce Disk IO)
   useEffect(() => {
@@ -1213,18 +1307,23 @@ export const App: React.FC = () => {
     updateUserPresence(ssoUser, 'home', 'Logged into portal', true);
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (currentUser) {
-      logUserActivity({
-        userId: currentUser.id,
-        userName: currentUser.name,
-        userEmail: currentUser.email,
-        userRole: currentUser.role,
-        actionType: 'USER_LOGOUT',
-        actionTitle: `${currentUser.name} logged out`,
-        targetType: 'auth',
-      });
-      setUserOffline(currentUser.id);
+      await Promise.race([
+        Promise.allSettled([
+          logUserActivity({
+            userId: currentUser.id,
+            userName: currentUser.name,
+            userEmail: currentUser.email,
+            userRole: currentUser.role,
+            actionType: 'USER_LOGOUT',
+            actionTitle: `${currentUser.name} logged out`,
+            targetType: 'auth',
+          }),
+          setUserOffline(currentUser.id),
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 400)),
+      ]);
     }
     clearCreateQueryDraft();
     try {
@@ -2235,11 +2334,24 @@ export const App: React.FC = () => {
     });
 
     // Save to Supabase (and cache)
-    const { data: savedApt } = await insertAppointmentInDb(newAppointment);
+    const { data: savedApt, error: insertAptError } = await insertAppointmentInDb(newAppointment);
+    if (insertAptError) {
+      setDbError(`Could not schedule appointment: ${insertAptError}`);
+      setAppointments((prev) => {
+        const rolledBack = prev.filter((a) => a.id !== newAppointment.id);
+        writeCachedAppointments(rolledBack);
+        return rolledBack;
+      });
+      throw new Error(insertAptError);
+    }
+    setDbError(null);
     const finalApt = savedApt || newAppointment;
     if (savedApt && savedApt.id !== newAppointment.id) {
       setAppointments((prev) => {
-        const next = prev.map((a) => (a.id === newAppointment.id ? savedApt : a));
+        const withoutTemp = prev.filter(
+          (a) => a.id !== newAppointment.id && a.id !== savedApt.id
+        );
+        const next = [savedApt, ...withoutTemp];
         writeCachedAppointments(next);
         return next;
       });
@@ -2758,7 +2870,7 @@ export const App: React.FC = () => {
               queries={queries}
               users={allUsers}
               onNavigate={setActivePage}
-              onRefreshQueries={() => loadQueries(true)}
+              onRefreshQueries={handleLoadAllQueries}
             />
           ) : activePage === 'tracking' ? (
             <TrackingPage
@@ -2791,7 +2903,7 @@ export const App: React.FC = () => {
               onConsumeFollowupAppointment={handleConsumeFollowupAppointment}
               hasMoreQueries={hasMoreQueries}
               isAllQueriesLoaded={isAllQueriesLoaded}
-              onLoadAllQueries={() => loadQueries(true)}
+              onLoadAllQueries={handleLoadAllQueries}
               onOpenBookAppointment={handleOpenBookAppointment}
               onCreateQuery={handleCreateQuery}
               onDeleteQuery={handleDeleteQuery}

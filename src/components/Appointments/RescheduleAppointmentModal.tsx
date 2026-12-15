@@ -47,7 +47,8 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
         .slice(0, 16);
       setProposedDateTime(isoLocal);
     }
-  }, [isOpen, appointment]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, appointment?.id]);
 
   if (!isOpen || !appointment) return null;
 
@@ -136,7 +137,7 @@ export const RescheduleAppointmentModal: React.FC<RescheduleAppointmentModalProp
           <div className="apt-reschedule-context-box">
             <div className="apt-reschedule-context-title">{appointment.title}</div>
             <div className="apt-reschedule-context-time">
-              Current scheduled time: <strong>{appointment.scheduledAt}</strong> ({appointment.durationMinutes} mins)
+              Current scheduled time: <strong>{appointment.scheduledAt}</strong>
             </div>
           </div>
 

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import {
   ActivityCategory,
   Appointment,
+  isQueryDone,
   PageView,
   Query,
   UserAccount,
@@ -43,6 +44,23 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<ActivityCategory>('all');
   const [selectedUserId, setSelectedUserId] = useState<string>('all');
   const [visibleCount, setVisibleCount] = useState<number>(40);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Tick every 30 seconds so presence (Active/Idle/Offline) and relative timestamps stay live
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setVisibleCount(40);
+  }, [searchQuery, selectedRoleFilter, selectedCategory, selectedUserId]);
+
+  const userById = useMemo(
+    () => new Map(users.map((u) => [u.id, u])),
+    [users]
+  );
 
   useEffect(() => {
     const scrollContainer = document.querySelector('.app-body-column');
@@ -53,9 +71,8 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
     }
   }, []);
 
-  // Compute live presence status for each user
+  // Compute live presence status for each user (aligned with 3-minute heartbeat)
   const userPresenceList = useMemo(() => {
-    const nowMs = Date.now();
     return users.map((u) => {
       const pres = presences[u.id];
       const isCurrentUser = u.id === currentUser.id;
@@ -92,7 +109,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
       }
 
       const diffMin = Math.floor((nowMs - pres.lastSeenAtMs) / 60000);
-      if (pres.isOnline && diffMin <= 2) {
+      if (pres.isOnline && diffMin <= 4) {
         return {
           user: u,
           presence: pres,
@@ -100,7 +117,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
           statusLabel: 'Active Now',
           page: pres.currentPage,
         };
-      } else if (pres.isOnline && diffMin <= 10) {
+      } else if (pres.isOnline && diffMin <= 12) {
         return {
           user: u,
           presence: pres,
@@ -118,7 +135,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
         };
       }
     });
-  }, [users, presences, currentUser]);
+  }, [users, presences, currentUser, nowMs]);
 
   // Quick stats
   const onlineCount = useMemo(() => {
@@ -133,7 +150,7 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
   }, [activities]);
 
   const pendingQueriesCount = useMemo(() => {
-    return queries.filter((q) => q.status === 'Pending').length;
+    return queries.filter((q) => !isQueryDone(q)).length;
   }, [queries]);
 
   // Filtered activities
@@ -605,11 +622,12 @@ export const TrackingPage: React.FC<TrackingPageProps> = ({
                       <div className="track-feed-user-tags">
                         <span className="track-feed-user-name">{act.userName}</span>
                         <span className="track-feed-role-pill">
-                          {act.userRole === 'account_manager'
-                            ? 'Account Mgr'
-                            : act.userRole === 'manager'
-                            ? 'Manager'
-                            : 'Admin'}
+                          {userById.get(act.userId)?.roleLabel ||
+                            (act.userRole === 'account_manager'
+                              ? 'Account Mgr'
+                              : act.userRole === 'manager'
+                              ? 'Manager'
+                              : 'Admin')}
                         </span>
                         <span className="track-feed-device-pill">
                           {act.deviceType === 'mobile' ? '📱 Mobile' : '💻 PC'}

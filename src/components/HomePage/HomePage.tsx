@@ -4,6 +4,7 @@ import {
   belongsToManager,
   getLinkedAppointmentForQuery,
   isAdminOrSuperadmin,
+  isUserCcOnQuery,
   Query,
   isQueryDelayed,
   isQueryDone,
@@ -130,7 +131,8 @@ export const HomePage: React.FC<HomePageProps> = ({
     const fromList = queries.find(
       (c) => c.queryId.toUpperCase() === viewingQuery.queryId.toUpperCase()
     );
-    if (!fromList) return viewingQuery;
+    // Close modal automatically if the query was deleted from the database
+    if (!fromList) return null;
     return {
       ...viewingQuery,
       ...fromList,
@@ -200,13 +202,21 @@ export const HomePage: React.FC<HomePageProps> = ({
   );
   const selectedManagerObj = allReceivers.find((m) => m.id === selectedManagerId);
 
+  // Reset filters if active user changes
+  useEffect(() => {
+    setSelectedAccountManagerId('ALL');
+    setSelectedManagerId('ALL');
+    setViewingQuery(null);
+  }, [currentUser.id]);
+
   // Filter queries based on user role and active dropdown filters
   const scopedQueries = useMemo(() => {
     const filtered = queries.filter((c) => {
       if (currentUser.role !== 'admin') {
         const isInvolved =
           belongsToAccountManager(c, currentUser) ||
-          belongsToManager(c, currentUser);
+          belongsToManager(c, currentUser) ||
+          isUserCcOnQuery(c, currentUser);
         if (!isInvolved) return false;
       }
 
@@ -1434,11 +1444,11 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="report-preview-stats">
             <div className="preview-stat-item">
               <span className="preview-stat-val">
-                {managers.length}
+                {kpiEligibleUsers.length}
               </span>
 
               <span className="preview-stat-lbl">
-                Managers
+                Team Members
               </span>
             </div>
 

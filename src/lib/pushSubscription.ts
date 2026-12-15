@@ -99,7 +99,8 @@ export async function checkPushStatus(userId: string): Promise<PushStatusInfo> {
         isRegisteredInDb = true;
 
         // If browser has an active subscription whose endpoint is not in Supabase yet,
-        // sync it automatically behind the scenes without prompting the user
+        // sync it automatically behind the scenes without prompting the user, and
+        // detach the same device endpoint from any previously logged-in user on this browser.
         if (sub && !data.some((row) => row.endpoint === sub.endpoint)) {
           const rawKey = sub.getKey ? sub.getKey('p256dh') : null;
           const rawAuth = sub.getKey ? sub.getKey('auth') : null;
@@ -107,9 +108,18 @@ export async function checkPushStatus(userId: string): Promise<PushStatusInfo> {
           const auth = rawAuth ? btoa(String.fromCharCode(...new Uint8Array(rawAuth))) : '';
           supabase
             .from('push_subscriptions')
-            .upsert(
-              { user_id: userId, endpoint: sub.endpoint, p256dh, auth },
-              { onConflict: 'user_id,endpoint' }
+            .delete()
+            .eq('endpoint', sub.endpoint)
+            .neq('user_id', userId)
+            .then(
+              () =>
+                supabase
+                  .from('push_subscriptions')
+                  .upsert(
+                    { user_id: userId, endpoint: sub.endpoint, p256dh, auth },
+                    { onConflict: 'user_id,endpoint' }
+                  ),
+              () => {}
             )
             .then(
               () => {},
@@ -209,7 +219,14 @@ export async function subscribeUserToPush(
       ? btoa(String.fromCharCode(...new Uint8Array(rawAuth)))
       : '';
 
-    // 5. Save/Update subscription in Supabase database
+    // 5. Detach this browser endpoint from any other user (prevents cross-user push leaks on shared devices)
+    await supabase
+      .from('push_subscriptions')
+      .delete()
+      .eq('endpoint', sub.endpoint)
+      .neq('user_id', userId);
+
+    // 6. Save/Update subscription in Supabase database
     let savedSuccessfully = false;
     let saveErrorMessage = '';
 

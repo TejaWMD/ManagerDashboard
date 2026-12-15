@@ -149,9 +149,9 @@ export function filterQueriesByWindow(
     // Included if created within rolling window
     if (createdMs >= windowThresholdMs) return true;
 
-    // Anti-cheat: If sender has NOT finalized and it is overdue, keep it in the window!
+    // Anti-cheat: If sender has NOT finalized and it is actually overdue (respecting extensions/exemptions), keep it in the window!
     const isUnresolvedOverdue =
-      !c.accountManagerDone && nowMs - createdMs > DELAY_THRESHOLD_MS;
+      !c.accountManagerDone && isQueryDelayed(c, nowMs);
     if (isUnresolvedOverdue) return true;
 
     // Anti-cheat: Active urgent queries must ALWAYS stay in window until completed!

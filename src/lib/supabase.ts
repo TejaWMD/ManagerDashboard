@@ -509,6 +509,10 @@ export function mapRowToQuery(row: QueryRow): Query {
   if (extensionStatus === 'APPROVED' && !isTargetDueValid) {
     extensionStatus = 'NONE';
   }
+  // Completed queries must never display a stale PENDING extension status
+  if (isDone && extensionStatus === 'PENDING') {
+    extensionStatus = 'NONE';
+  }
 
   const extensionRequestedAt =
     extensionStatus !== 'NONE'
@@ -613,10 +617,14 @@ export function mapRowToQuery(row: QueryRow): Query {
     row.account_manager_remark_title
   );
 
+  const hasAttachmentsCol = 'attachments' in row;
   let resolvedAttachments: QueryAttachment[] = [];
   if (row.attachments) {
     try {
-      const parsed = JSON.parse(row.attachments);
+      const parsed =
+        typeof row.attachments === 'string'
+          ? JSON.parse(row.attachments)
+          : row.attachments;
       if (Array.isArray(parsed) && parsed.length > 0) {
         resolvedAttachments = parsed;
       }
@@ -626,6 +634,7 @@ export function mapRowToQuery(row: QueryRow): Query {
     resolvedAttachments = unpackedAttachments;
   }
   if (
+    !hasAttachmentsCol &&
     resolvedAttachments.length === 0 &&
     localMeta?.attachments &&
     localMeta.attachments.length > 0
@@ -633,10 +642,14 @@ export function mapRowToQuery(row: QueryRow): Query {
     resolvedAttachments = localMeta.attachments;
   }
 
+  const hasManagerAttachmentsCol = 'manager_attachments' in row;
   let resolvedManagerAttachments: QueryAttachment[] = [];
   if (row.manager_attachments) {
     try {
-      const parsed = JSON.parse(row.manager_attachments);
+      const parsed =
+        typeof row.manager_attachments === 'string'
+          ? JSON.parse(row.manager_attachments)
+          : row.manager_attachments;
       if (Array.isArray(parsed) && parsed.length > 0) {
         resolvedManagerAttachments = parsed;
       }
@@ -646,6 +659,7 @@ export function mapRowToQuery(row: QueryRow): Query {
     resolvedManagerAttachments = unpackedMgrAttachments;
   }
   if (
+    !hasManagerAttachmentsCol &&
     resolvedManagerAttachments.length === 0 &&
     localMeta?.managerAttachments &&
     localMeta.managerAttachments.length > 0
@@ -653,16 +667,20 @@ export function mapRowToQuery(row: QueryRow): Query {
     resolvedManagerAttachments = localMeta.managerAttachments;
   }
 
+  const hasRemarksLogCol = 'remarks_log' in row;
   let resolvedRemarks: QueryRemark[] = [];
   if (row.remarks_log) {
     try {
-      const parsed = JSON.parse(row.remarks_log);
+      const parsed =
+        typeof row.remarks_log === 'string'
+          ? JSON.parse(row.remarks_log)
+          : row.remarks_log;
       if (Array.isArray(parsed) && parsed.length > 0) {
         resolvedRemarks = parsed;
       }
     } catch {}
   }
-  if (localMeta?.remarks && localMeta.remarks.length > 0) {
+  if (!hasRemarksLogCol && localMeta?.remarks && localMeta.remarks.length > 0) {
     if (resolvedRemarks.length === 0) {
       resolvedRemarks = [...localMeta.remarks];
     } else {
@@ -788,16 +806,20 @@ export function mapRowToQuery(row: QueryRow): Query {
       : localMeta?.autoCompletedAtMs ?? null;
   const completionNote = row.completion_note || localMeta?.completionNote || null;
 
+  const hasCcUsersCol = 'cc_users' in row;
   let resolvedCcUsers: QueryCCUser[] = [];
   if (row.cc_users) {
     try {
-      const parsed = JSON.parse(row.cc_users);
+      const parsed =
+        typeof row.cc_users === 'string'
+          ? JSON.parse(row.cc_users)
+          : row.cc_users;
       if (Array.isArray(parsed) && parsed.length > 0) {
         resolvedCcUsers = parsed;
       }
     } catch {}
   }
-  if (resolvedCcUsers.length === 0 && localMeta?.ccUsers && localMeta.ccUsers.length > 0) {
+  if (!hasCcUsersCol && resolvedCcUsers.length === 0 && localMeta?.ccUsers && localMeta.ccUsers.length > 0) {
     resolvedCcUsers = localMeta.ccUsers;
   }
 
@@ -980,43 +1002,59 @@ export async function ensureUsersSeededInDb(extraUser?: UserAccount | null): Pro
   }
 
   try {
-    const mergedUsers = [...AUTHORIZED_USERS];
-    if (
-      extraUser &&
-      extraUser.id &&
-      extraUser.email &&
-      !mergedUsers.some(
-        (u) => u.id === extraUser.id || u.email.toLowerCase() === extraUser.email.toLowerCase()
-      )
-    ) {
-      mergedUsers.push(extraUser);
+    // Only seed default AUTHORIZED_USERS if the public.users table is completely empty,
+    // so removed/deleted users in Supabase are NEVER resurrected by client sessions.
+    const { count, error: countErr } = await supabase
+      .from('users')
+      .select('id', { count: 'exact', head: true });
+
+    const rowsToEnsure: UserAccount[] = [];
+    if (!countErr && count === 0) {
+      rowsToEnsure.push(...AUTHORIZED_USERS);
     }
 
-    const userRows = mergedUsers.map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      role: u.role,
-      role_label: u.roleLabel,
-      avatar_initials: u.avatarInitials,
-      phone: u.phone || null,
-    }));
-    const { error } = await supabase
-      .from('users')
-      .upsert(userRows, { onConflict: 'id', ignoreDuplicates: true });
-    if (error && error.message.includes('phone')) {
-      const fallbackRows = mergedUsers.map((u) => ({
+    if (extraUser && extraUser.id && extraUser.email) {
+      // Only ensure extraUser if they don't already exist in DB (by id or email)
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('id')
+        .or(`id.eq.${extraUser.id},email.ilike.${extraUser.email.trim().toLowerCase()}`)
+        .limit(1);
+      if (!existingUser || existingUser.length === 0) {
+        if (!rowsToEnsure.some((u) => u.id === extraUser.id)) {
+          rowsToEnsure.push(extraUser);
+        }
+      }
+    }
+
+    if (rowsToEnsure.length > 0) {
+      const userRows = rowsToEnsure.map((u) => ({
         id: u.id,
         name: u.name,
         email: u.email,
         role: u.role,
         role_label: u.roleLabel,
         avatar_initials: u.avatarInitials,
+        phone: u.phone || null,
       }));
-      await supabase
+      const { error } = await supabase
         .from('users')
-        .upsert(fallbackRows, { onConflict: 'id', ignoreDuplicates: true });
+        .upsert(userRows, { onConflict: 'id', ignoreDuplicates: true });
+      if (error && error.message.includes('phone')) {
+        const fallbackRows = rowsToEnsure.map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          role: u.role,
+          role_label: u.roleLabel,
+          avatar_initials: u.avatarInitials,
+        }));
+        await supabase
+          .from('users')
+          .upsert(fallbackRows, { onConflict: 'id', ignoreDuplicates: true });
+      }
     }
+
     hasSeededUsersInSession = true;
     try {
       if (typeof sessionStorage !== 'undefined') {
@@ -1037,7 +1075,7 @@ export function getCachedUsers(): UserAccount[] {
 export async function fetchUsersFromDb(): Promise<UserAccount[]> {
   try {
     const { data, error } = await supabase.from('users').select('*');
-    if (error || !data) return cachedUsersList;
+    if (error || !Array.isArray(data) || data.length === 0) return cachedUsersList;
 
     const dbRows = data as Array<{
       id: string;
@@ -1052,39 +1090,26 @@ export async function fetchUsersFromDb(): Promise<UserAccount[]> {
     }>;
 
     const validRoles = new Set<UserRole>(['account_manager', 'manager', 'admin']);
-    const merged: UserAccount[] = [];
+    const liveUsers: UserAccount[] = [];
+    const seenIds = new Set<string>();
 
-    for (const localUser of AUTHORIZED_USERS) {
-      const dbMatch = dbRows.find((d) => d.id === localUser.id);
-      if (dbMatch) {
-        if (dbMatch.status === 'Inactive') continue;
-        const resolvedRole = validRoles.has(dbMatch.role as UserRole)
-          ? (dbMatch.role as UserRole)
-          : localUser.role;
-        merged.push({
-          ...localUser,
-          name: dbMatch.name || localUser.name,
-          email: dbMatch.email || localUser.email,
-          role: resolvedRole,
-          roleLabel: dbMatch.role_label || localUser.roleLabel,
-          avatarInitials: dbMatch.avatar_initials || localUser.avatarInitials,
-          phone: dbMatch.phone || localUser.phone || '',
-        });
-      } else {
-        merged.push(localUser);
-      }
-    }
+    // Treat live public.users rows as the single source of truth so deleted or
+    // deactivated users never ghost-reappear from hardcoded AUTHORIZED_USERS.
+    const localOrderMap = new Map<string, number>();
+    AUTHORIZED_USERS.forEach((u, idx) => localOrderMap.set(u.id.toLowerCase(), idx));
 
-    const knownIds = new Set(merged.map((u) => u.id.toLowerCase()));
     for (const row of dbRows) {
       if (!row.id || !row.email || !row.role) continue;
-      if (row.status === 'Inactive') continue;
+      if (row.status && row.status.toLowerCase() === 'inactive') continue;
       if (!validRoles.has(row.role as UserRole)) continue;
-      if (knownIds.has(row.id.toLowerCase())) continue;
+      const normId = row.id.toLowerCase();
+      if (seenIds.has(normId)) continue;
+      seenIds.add(normId);
 
       const role = row.role as UserRole;
-      const name = (row.name || row.email.split('@')[0] || 'User').trim();
-      merged.push({
+      const localFallback = AUTHORIZED_USERS.find((u) => u.id.toLowerCase() === normId);
+      const name = (row.name || localFallback?.name || row.email.split('@')[0] || 'User').trim();
+      liveUsers.push({
         id: row.id,
         name,
         email: row.email.trim().toLowerCase(),
@@ -1092,15 +1117,30 @@ export async function fetchUsersFromDb(): Promise<UserAccount[]> {
         role,
         roleLabel:
           row.role_label ||
+          localFallback?.roleLabel ||
           (role === 'admin' ? 'Admin' : role === 'manager' ? 'Manager' : 'Account Manager'),
-        avatarInitials: row.avatar_initials || name.slice(0, 2).toUpperCase(),
-        phone: row.phone || '',
+        avatarInitials:
+          row.avatar_initials || localFallback?.avatarInitials || name.slice(0, 2).toUpperCase(),
+        phone: row.phone || localFallback?.phone || '',
       });
-      knownIds.add(row.id.toLowerCase());
     }
 
-    cachedUsersList = merged;
-    return merged;
+    // Preserve familiar ordering: known users first, then newly added DB users alphabetically
+    const roleRank: Record<UserRole, number> = { account_manager: 0, manager: 1, admin: 2 };
+    liveUsers.sort((a, b) => {
+      const idxA = localOrderMap.get(a.id.toLowerCase());
+      const idxB = localOrderMap.get(b.id.toLowerCase());
+      if (idxA !== undefined && idxB !== undefined) return idxA - idxB;
+      if (idxA !== undefined) return -1;
+      if (idxB !== undefined) return 1;
+      if (roleRank[a.role] !== roleRank[b.role]) return roleRank[a.role] - roleRank[b.role];
+      return a.name.localeCompare(b.name);
+    });
+
+    if (liveUsers.length > 0) {
+      cachedUsersList = liveUsers;
+    }
+    return cachedUsersList;
   } catch {
     return cachedUsersList;
   }
@@ -1529,50 +1569,53 @@ export async function insertQueryInDb(query: Query): Promise<{
   data: Query | null;
   error: string | null;
 }> {
-  const baseRow = mapQueryToBaseRow(query);
+  // Always acquire an atomic sequence-backed query ID first to eliminate concurrent ID collisions
+  const atomicQueryId = await fetchNextQueryIdFromRpcOrDb();
+  const queryWithAtomicId: Query = {
+    ...query,
+    id: atomicQueryId,
+    queryId: atomicQueryId,
+  };
+  const baseRow = mapQueryToBaseRow(queryWithAtomicId);
   const extendedRow: QueryRow = {
     ...baseRow,
-    completed_at: query.completedAt ?? null,
-    completed_at_ms: query.completedAtMs ?? null,
-    manager_done_at: query.managerDoneAt ?? null,
-    manager_done_at_ms: query.managerDoneAtMs ?? null,
-    is_delayed: Boolean(query.isDelayed),
-    linked_appointment_id: query.linkedAppointmentId ?? null,
-    is_urgent: Boolean(query.isUrgent),
-    last_urgent_reminder_at_ms: query.lastUrgentReminderAtMs ?? null,
+    completed_at: queryWithAtomicId.completedAt ?? null,
+    completed_at_ms: queryWithAtomicId.completedAtMs ?? null,
+    manager_done_at: queryWithAtomicId.managerDoneAt ?? null,
+    manager_done_at_ms: queryWithAtomicId.managerDoneAtMs ?? null,
+    is_delayed: Boolean(queryWithAtomicId.isDelayed),
+    linked_appointment_id: queryWithAtomicId.linkedAppointmentId ?? null,
+    is_urgent: Boolean(queryWithAtomicId.isUrgent),
+    last_urgent_reminder_at_ms: queryWithAtomicId.lastUrgentReminderAtMs ?? null,
     attachments:
-      query.attachments && query.attachments.length > 0
-        ? JSON.stringify(query.attachments)
+      queryWithAtomicId.attachments && queryWithAtomicId.attachments.length > 0
+        ? JSON.stringify(queryWithAtomicId.attachments)
         : null,
     manager_attachments:
-      query.managerAttachments && query.managerAttachments.length > 0
-        ? JSON.stringify(query.managerAttachments)
+      queryWithAtomicId.managerAttachments && queryWithAtomicId.managerAttachments.length > 0
+        ? JSON.stringify(queryWithAtomicId.managerAttachments)
         : null,
     cc_users:
-      query.ccUsers && query.ccUsers.length > 0
-        ? JSON.stringify(query.ccUsers)
+      queryWithAtomicId.ccUsers && queryWithAtomicId.ccUsers.length > 0
+        ? JSON.stringify(queryWithAtomicId.ccUsers)
         : null,
   };
   // Always purge any stale local metadata from any previously deleted query with the same ID
-  clearLocalCompletionMeta(query.queryId);
+  clearLocalCompletionMeta(queryWithAtomicId.queryId);
 
   if (
-    query.linkedAppointmentId ||
-    query.isUrgent ||
-    (query.attachments && query.attachments.length > 0) ||
-    (query.managerAttachments && query.managerAttachments.length > 0) ||
-    (query.ccUsers && query.ccUsers.length > 0)
+    queryWithAtomicId.linkedAppointmentId ||
+    queryWithAtomicId.isUrgent ||
+    (queryWithAtomicId.ccUsers && queryWithAtomicId.ccUsers.length > 0)
   ) {
-    saveLocalCompletionMeta(query.queryId, {
-      createdAtMs: query.createdAtMs,
-      completedAt: query.completedAt ?? null,
-      completedAtMs: query.completedAtMs ?? null,
-      isDelayed: Boolean(query.isDelayed),
-      linkedAppointmentId: query.linkedAppointmentId,
-      isUrgent: Boolean(query.isUrgent),
-      attachments: query.attachments || [],
-      managerAttachments: query.managerAttachments || [],
-      ccUsers: query.ccUsers || [],
+    saveLocalCompletionMeta(queryWithAtomicId.queryId, {
+      createdAtMs: queryWithAtomicId.createdAtMs,
+      completedAt: queryWithAtomicId.completedAt ?? null,
+      completedAtMs: queryWithAtomicId.completedAtMs ?? null,
+      isDelayed: Boolean(queryWithAtomicId.isDelayed),
+      linkedAppointmentId: queryWithAtomicId.linkedAppointmentId,
+      isUrgent: Boolean(queryWithAtomicId.isUrgent),
+      ccUsers: queryWithAtomicId.ccUsers || [],
     });
   }
 
@@ -1841,7 +1884,10 @@ export async function updateQueryInDb(
     // Merge remarks with liveRow.remarks_log so remarks posted on another device are never lost
     if (updates.remarks !== undefined && Array.isArray(updates.remarks) && liveRow.remarks_log) {
       try {
-        const liveRemarks = JSON.parse(liveRow.remarks_log);
+        const liveRemarks =
+          typeof liveRow.remarks_log === 'string'
+            ? JSON.parse(liveRow.remarks_log)
+            : liveRow.remarks_log;
         if (Array.isArray(liveRemarks) && liveRemarks.length > 0) {
           const mergedMap = new Map<string, QueryRemark>();
           for (const r of liveRemarks as QueryRemark[]) {
@@ -2166,12 +2212,6 @@ export async function updateQueryInDb(
       ...(updates.isUrgent !== undefined ? { isUrgent: Boolean(updates.isUrgent) } : {}),
       ...(updates.lastUrgentReminderAtMs !== undefined
         ? { lastUrgentReminderAtMs: updates.lastUrgentReminderAtMs }
-        : {}),
-      ...(updates.attachments !== undefined
-        ? { attachments: updates.attachments || [] }
-        : {}),
-      ...(updates.managerAttachments !== undefined
-        ? { managerAttachments: updates.managerAttachments || [] }
         : {}),
       ...(updates.remarks !== undefined
         ? { remarks: updates.remarks || [] }
@@ -2796,7 +2836,13 @@ async function computeNextAppointmentIdFromDb(): Promise<string> {
 export async function insertAppointmentInDb(
   appointment: Appointment
 ): Promise<{ data: Appointment; error: string | null }> {
-  const row = mapAppointmentToRow(appointment);
+  // Always acquire an atomic sequence-backed appointment ID first to prevent collisions or ID recycling
+  const atomicAptId = await fetchNextAppointmentIdFromRpcOrDb();
+  const appointmentWithAtomicId: Appointment = {
+    ...appointment,
+    id: atomicAptId,
+  };
+  const row = mapAppointmentToRow(appointmentWithAtomicId);
 
   let { data, error } = await supabase
     .from('appointments')
@@ -2846,11 +2892,8 @@ export async function insertAppointmentInDb(
   }
 
   if (error) {
-    console.warn('[Supabase] Failed to insert appointment to DB, persisting locally:', error.message);
-    const cached = readCachedAppointments();
-    const updated = [appointment, ...cached.filter((a) => a.id !== appointment.id)];
-    writeCachedAppointments(updated);
-    return { data: appointment, error: error.message };
+    console.error('[Supabase] Failed to insert appointment to DB:', error.message);
+    return { data: appointmentWithAtomicId, error: error.message };
   }
 
   const saved = mapRowToAppointment(data as AppointmentRow);
@@ -2865,116 +2908,96 @@ export async function updateAppointmentInDb(
   appointmentId: string,
   updates: Partial<AppointmentRow> & Partial<Appointment>
 ): Promise<{ data: Appointment | null; error: string | null }> {
-  const cached = readCachedAppointments();
-  const existing = cached.find((a) => a.id === appointmentId);
+  // Build a targeted partial PATCH payload directly from explicit updates so stale
+  // localStorage rows NEVER overwrite another user's concurrent edits/acceptances!
+  const dbPayload: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  };
 
-  const mergedApt: Appointment | null = existing
-    ? {
-        ...existing,
-        ...(updates.title !== undefined ? { title: updates.title } : {}),
-        ...(updates.agenda !== undefined ? { agenda: updates.agenda || '' } : {}),
-        ...(updates.attendees !== undefined ? { attendees: updates.attendees } : {}),
-        ...(updates.receiverId !== undefined ? { receiverId: updates.receiverId } : {}),
-        ...(updates.receiver_id !== undefined ? { receiverId: updates.receiver_id || '' } : {}),
-        ...(updates.receiverName !== undefined ? { receiverName: updates.receiverName } : {}),
-        ...(updates.receiver_name !== undefined ? { receiverName: updates.receiver_name || '' } : {}),
-        ...(updates.receiverEmail !== undefined ? { receiverEmail: updates.receiverEmail } : {}),
-        ...(updates.receiver_email !== undefined ? { receiverEmail: updates.receiver_email || '' } : {}),
-        ...(updates.receiverRole !== undefined ? { receiverRole: updates.receiverRole } : {}),
-        ...(updates.receiver_role !== undefined
-          ? { receiverRole: updates.receiver_role as UserRole }
-          : {}),
-        ...(updates.scheduledAt !== undefined ? { scheduledAt: updates.scheduledAt } : {}),
-        ...(updates.scheduled_at !== undefined ? { scheduledAt: updates.scheduled_at } : {}),
-        ...(updates.scheduledAtMs !== undefined ? { scheduledAtMs: updates.scheduledAtMs } : {}),
-        ...(updates.scheduled_at_ms !== undefined ? { scheduledAtMs: updates.scheduled_at_ms } : {}),
-        ...(updates.meetingType !== undefined ? { meetingType: updates.meetingType } : {}),
-        ...(updates.meeting_type !== undefined
-          ? { meetingType: updates.meeting_type as MeetingType }
-          : {}),
-        ...(updates.meetingLocation !== undefined
-          ? { meetingLocation: updates.meetingLocation }
-          : {}),
-        ...(updates.meeting_location !== undefined
-          ? { meetingLocation: updates.meeting_location || '' }
-          : {}),
-        ...(updates.status !== undefined
-          ? { status: updates.status as AppointmentStatus }
-          : {}),
-        ...(updates.rescheduleProposedBy !== undefined
-          ? { rescheduleProposedBy: updates.rescheduleProposedBy }
-          : {}),
-        ...(updates.reschedule_proposed_by !== undefined
-          ? { rescheduleProposedBy: updates.reschedule_proposed_by }
-          : {}),
-        ...(updates.proposedScheduledAt !== undefined
-          ? { proposedScheduledAt: updates.proposedScheduledAt }
-          : {}),
-        ...(updates.proposed_scheduled_at !== undefined
-          ? { proposedScheduledAt: updates.proposed_scheduled_at }
-          : {}),
-        ...(updates.proposedScheduledAtMs !== undefined
-          ? { proposedScheduledAtMs: updates.proposedScheduledAtMs }
-          : {}),
-        ...(updates.proposed_scheduled_at_ms !== undefined
-          ? { proposedScheduledAtMs: updates.proposed_scheduled_at_ms }
-          : {}),
-        ...(updates.rescheduleReason !== undefined
-          ? { rescheduleReason: updates.rescheduleReason }
-          : {}),
-        ...(updates.reschedule_reason !== undefined
-          ? { rescheduleReason: updates.reschedule_reason }
-          : {}),
-        ...(updates.cancellationRemark !== undefined
-          ? { cancellationRemark: updates.cancellationRemark }
-          : {}),
-        ...(updates.cancellation_remark !== undefined
-          ? { cancellationRemark: updates.cancellation_remark }
-          : {}),
-        ...(updates.cancelledAt !== undefined
-          ? { cancelledAt: updates.cancelledAt }
-          : {}),
-        ...(updates.cancelled_at !== undefined
-          ? { cancelledAt: updates.cancelled_at }
-          : {}),
-        ...(updates.queryId !== undefined ? { queryId: updates.queryId } : {}),
-        ...(updates.query_id !== undefined ? { queryId: updates.query_id } : {}),
-        updatedAt: new Date().toISOString(),
-      }
-    : null;
-
-  const dbPayload: Record<string, unknown> = mergedApt
-    ? {
-        ...mapAppointmentToRow(mergedApt),
-        updated_at: mergedApt.updatedAt,
-      }
-    : {
-        ...(updates.status !== undefined ? { status: updates.status } : {}),
-        ...(updates.scheduled_at !== undefined ? { scheduled_at: updates.scheduled_at } : {}),
-        ...(updates.scheduled_at_ms !== undefined
-          ? { scheduled_at_ms: updates.scheduled_at_ms }
-          : {}),
-        ...(updates.reschedule_proposed_by !== undefined
-          ? { reschedule_proposed_by: updates.reschedule_proposed_by }
-          : {}),
-        ...(updates.proposed_scheduled_at !== undefined
-          ? { proposed_scheduled_at: updates.proposed_scheduled_at }
-          : {}),
-        ...(updates.proposed_scheduled_at_ms !== undefined
-          ? { proposed_scheduled_at_ms: updates.proposed_scheduled_at_ms }
-          : {}),
-        ...(updates.reschedule_reason !== undefined
-          ? { reschedule_reason: updates.reschedule_reason }
-          : {}),
-        updated_at: new Date().toISOString(),
-      };
+  if (updates.title !== undefined) dbPayload.title = updates.title;
+  if (updates.agenda !== undefined) {
+    dbPayload.agenda = (updates.agenda ?? '').split(APT_META_SEPARATOR)[0].trim();
+  }
+  if (updates.attendees !== undefined) {
+    dbPayload.attendees_json =
+      Array.isArray(updates.attendees) && updates.attendees.length > 0
+        ? JSON.stringify(updates.attendees)
+        : null;
+    const primaryAtt = updates.attendees?.[0];
+    if (primaryAtt && updates.receiverId === undefined && updates.receiver_id === undefined) {
+      dbPayload.receiver_id = primaryAtt.id;
+    }
+    if (updates.receiverName === undefined && updates.receiver_name === undefined) {
+      dbPayload.receiver_name = updates.attendees.map((a) => a.name).join(', ');
+    }
+    if (primaryAtt && updates.receiverEmail === undefined && updates.receiver_email === undefined) {
+      dbPayload.receiver_email = primaryAtt.email;
+    }
+    if (primaryAtt && updates.receiverRole === undefined && updates.receiver_role === undefined) {
+      dbPayload.receiver_role = primaryAtt.role;
+    }
+  }
+  if (updates.attendees_json !== undefined) dbPayload.attendees_json = updates.attendees_json;
+  if (updates.receiverId !== undefined) dbPayload.receiver_id = updates.receiverId;
+  if (updates.receiver_id !== undefined) dbPayload.receiver_id = updates.receiver_id;
+  if (updates.receiverName !== undefined) dbPayload.receiver_name = updates.receiverName;
+  if (updates.receiver_name !== undefined) dbPayload.receiver_name = updates.receiver_name;
+  if (updates.receiverEmail !== undefined) dbPayload.receiver_email = updates.receiverEmail;
+  if (updates.receiver_email !== undefined) dbPayload.receiver_email = updates.receiver_email;
+  if (updates.receiverRole !== undefined) dbPayload.receiver_role = updates.receiverRole;
+  if (updates.receiver_role !== undefined) dbPayload.receiver_role = updates.receiver_role;
+  if (updates.scheduledAt !== undefined) dbPayload.scheduled_at = updates.scheduledAt;
+  if (updates.scheduled_at !== undefined) dbPayload.scheduled_at = updates.scheduled_at;
+  if (updates.scheduledAtMs !== undefined) dbPayload.scheduled_at_ms = updates.scheduledAtMs;
+  if (updates.scheduled_at_ms !== undefined) dbPayload.scheduled_at_ms = updates.scheduled_at_ms;
+  if (updates.durationMinutes !== undefined) dbPayload.duration_minutes = updates.durationMinutes;
+  if (updates.duration_minutes !== undefined) dbPayload.duration_minutes = updates.duration_minutes;
+  if (updates.meetingType !== undefined) dbPayload.meeting_type = updates.meetingType;
+  if (updates.meeting_type !== undefined) dbPayload.meeting_type = updates.meeting_type;
+  if (updates.meetingLocation !== undefined) dbPayload.meeting_location = updates.meetingLocation;
+  if (updates.meeting_location !== undefined) dbPayload.meeting_location = updates.meeting_location;
+  if (updates.status !== undefined) dbPayload.status = updates.status;
+  if (updates.rescheduleProposedBy !== undefined) {
+    dbPayload.reschedule_proposed_by = updates.rescheduleProposedBy;
+  }
+  if (updates.reschedule_proposed_by !== undefined) {
+    dbPayload.reschedule_proposed_by = updates.reschedule_proposed_by;
+  }
+  if (updates.proposedScheduledAt !== undefined) {
+    dbPayload.proposed_scheduled_at = updates.proposedScheduledAt;
+  }
+  if (updates.proposed_scheduled_at !== undefined) {
+    dbPayload.proposed_scheduled_at = updates.proposed_scheduled_at;
+  }
+  if (updates.proposedScheduledAtMs !== undefined) {
+    dbPayload.proposed_scheduled_at_ms = updates.proposedScheduledAtMs;
+  }
+  if (updates.proposed_scheduled_at_ms !== undefined) {
+    dbPayload.proposed_scheduled_at_ms = updates.proposed_scheduled_at_ms;
+  }
+  if (updates.rescheduleReason !== undefined) {
+    dbPayload.reschedule_reason = updates.rescheduleReason;
+  }
+  if (updates.reschedule_reason !== undefined) {
+    dbPayload.reschedule_reason = updates.reschedule_reason;
+  }
+  if (updates.cancellationRemark !== undefined) {
+    dbPayload.cancellation_remark = updates.cancellationRemark;
+  }
+  if (updates.cancellation_remark !== undefined) {
+    dbPayload.cancellation_remark = updates.cancellation_remark;
+  }
+  if (updates.cancelledAt !== undefined) dbPayload.cancelled_at = updates.cancelledAt;
+  if (updates.cancelled_at !== undefined) dbPayload.cancelled_at = updates.cancelled_at;
+  if (updates.queryId !== undefined) dbPayload.query_id = updates.queryId;
+  if (updates.query_id !== undefined) dbPayload.query_id = updates.query_id;
 
   let { data, error } = await supabase
     .from('appointments')
     .update(dbPayload)
     .eq('id', appointmentId)
     .select('*')
-    .single();
+    .maybeSingle();
 
   if (error && (error.code === '23503' || error.message?.includes('query_id'))) {
     const retryWithoutQueryFk = await supabase
@@ -2982,23 +3005,25 @@ export async function updateAppointmentInDb(
       .update({ ...dbPayload, query_id: null })
       .eq('id', appointmentId)
       .select('*')
-      .single();
+      .maybeSingle();
     data = retryWithoutQueryFk.data;
     error = retryWithoutQueryFk.error;
   }
 
   if (error) {
-    console.warn('[Supabase] Failed to update appointment in DB, updating locally:', error.message);
-    if (!mergedApt) {
-      return { data: null, error: error.message };
-    }
-    const nextCached = cached.map((a) => (a.id === appointmentId ? mergedApt : a));
-    writeCachedAppointments(nextCached);
-    return { data: mergedApt, error: null };
+    console.error('[Supabase] Failed to update appointment in DB:', error.message);
+    return { data: null, error: error.message };
+  }
+
+  if (!data) {
+    return { data: null, error: null };
   }
 
   const saved = mapRowToAppointment(data as AppointmentRow);
-  const nextCached = cached.map((a) => (a.id === appointmentId ? saved : a));
+  const cached = readCachedAppointments();
+  const nextCached = cached.some((a) => a.id === appointmentId)
+    ? cached.map((a) => (a.id === appointmentId ? saved : a))
+    : [saved, ...cached];
   writeCachedAppointments(nextCached);
 
   return { data: saved, error: null };

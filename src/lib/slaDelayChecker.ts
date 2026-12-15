@@ -172,6 +172,9 @@ export async function checkAndNotifyDelayedQueries(
   const notifiedIds: string[] = [];
 
   for (const query of queries) {
+    const normId = (query.queryId || '').trim().toUpperCase();
+    if (!normId) continue;
+
     // Only alert if manager has NOT marked Done and query is delayed
     if (query.managerDone) {
       continue;
@@ -183,7 +186,11 @@ export async function checkAndNotifyDelayedQueries(
     }
 
     // Check if already notified
-    if (query.delayNotified === true || localNotified.has(query.queryId)) {
+    if (
+      query.delayNotified === true ||
+      localNotified.has(normId) ||
+      localNotified.has(query.queryId)
+    ) {
       continue;
     }
 
@@ -192,37 +199,40 @@ export async function checkAndNotifyDelayedQueries(
       const { data: latestDbRow, error: fetchErr } = await supabase
         .from('queries')
         .select('query_id, manager_done, delay_notified, status, completed_at, completed_at_ms')
-        .eq('query_id', (query.queryId || '').trim().toUpperCase())
+        .eq('query_id', normId)
         .maybeSingle();
 
+      // If DB check failed, skip alerting this cycle instead of risking a stale duplicate alert
+      if (fetchErr) {
+        continue;
+      }
+
       // If the query was permanently deleted in DB, abort immediately and purge local cache
-      if (!fetchErr && !latestDbRow) {
+      if (!latestDbRow) {
+        resetDelayNotifiedLocally(normId);
         resetDelayNotifiedLocally(query.queryId);
         continue;
       }
 
-      if (latestDbRow) {
-        const dbStatus = (latestDbRow.status || '').trim().toLowerCase();
-        const dbCompleted =
-          Boolean(latestDbRow.manager_done) ||
-          dbStatus === 'completed' ||
-          dbStatus === 'done' ||
-          Boolean(latestDbRow.completed_at || latestDbRow.completed_at_ms);
+      const dbStatus = (latestDbRow.status || '').trim().toLowerCase();
+      const dbCompleted =
+        Boolean(latestDbRow.manager_done) ||
+        dbStatus === 'completed' ||
+        dbStatus === 'done' ||
+        Boolean(latestDbRow.completed_at || latestDbRow.completed_at_ms);
 
-        if (dbCompleted || latestDbRow.delay_notified === true) {
-          query.delayNotified = Boolean(latestDbRow.delay_notified);
-          if (latestDbRow.manager_done) query.managerDone = true;
-          recordDelayNotifiedLocally(query.queryId);
-          continue;
-        }
+      if (dbCompleted || latestDbRow.delay_notified === true) {
+        recordDelayNotifiedLocally(normId);
+        continue;
       }
     } catch (err) {
       console.warn('[SLAChecker] Live DB delay verification error:', err);
+      continue;
     }
 
-    console.log(`[SLAChecker] Query ${query.queryId} is delayed. Triggering alerts...`);
-    recordDelayNotifiedLocally(query.queryId);
-    notifiedIds.push(query.queryId);
+    console.log(`[SLAChecker] Query ${normId} is delayed. Triggering alerts...`);
+    recordDelayNotifiedLocally(normId);
+    notifiedIds.push(normId);
 
     // 1. Dispatch push notification to Manager, AM, and Admin
     await dispatchQueryPushNotification({
@@ -236,7 +246,7 @@ export async function checkAndNotifyDelayedQueries(
       const { error: updateErr } = await supabase
         .from('queries')
         .update({ delay_notified: true })
-        .eq('query_id', query.queryId);
+        .eq('query_id', normId);
       if (updateErr) {
         console.warn('[SLAChecker] Failed to persist delay_notified in Supabase:', updateErr.message);
       }
@@ -299,66 +309,57 @@ export async function checkAndNotifyUrgentReminders(
           .eq('query_id', normId)
           .maybeSingle();
 
+        // If DB verification failed, skip this cycle rather than risking a stale spam alert
+        if (fetchErr) {
+          continue;
+        }
+
         // If the query was permanently deleted in DB, halt reminders and purge local cache
-        if (!fetchErr && !latestDbRow) {
+        if (!latestDbRow) {
           unmarkUrgentQueryFinished(normId);
           continue;
         }
 
-        if (latestDbRow) {
-          const dbMgrDone = Boolean(latestDbRow.manager_done);
-          const dbSenderDone = Boolean(latestDbRow.account_manager_done);
-          const dbStatusStr = (latestDbRow.status || '').trim().toLowerCase();
-          const dbStatusCompleted = dbStatusStr === 'completed' || dbStatusStr === 'done';
-          const dbHasCompletedAt = Boolean(
-            latestDbRow.completed_at || latestDbRow.completed_at_ms
+        const dbMgrDone = Boolean(latestDbRow.manager_done);
+        const dbSenderDone = Boolean(latestDbRow.account_manager_done);
+        const dbStatusStr = (latestDbRow.status || '').trim().toLowerCase();
+        const dbStatusCompleted = dbStatusStr === 'completed' || dbStatusStr === 'done';
+        const dbHasCompletedAt = Boolean(
+          latestDbRow.completed_at || latestDbRow.completed_at_ms
+        );
+        // If manager has completed/marked done, sender confirmed, status is completed, or completed_at is set:
+        // Urgent query is resolved!
+        const dbIsDone =
+          dbMgrDone ||
+          dbSenderDone ||
+          dbStatusCompleted ||
+          dbHasCompletedAt;
+
+        if (dbIsDone || latestDbRow.is_urgent === false) {
+          console.log(
+            `[SLAChecker] Urgent query ${normId} is completed/resolved in DB. Halting 10m reminders.`
           );
-          // If manager has completed/marked done, sender confirmed, status is completed, or completed_at is set:
-          // Urgent query is resolved!
-          const dbIsDone =
-            dbMgrDone ||
-            dbSenderDone ||
-            dbStatusCompleted ||
-            dbHasCompletedAt;
-
-          // Sync live DB state to in-memory query object so stale cache never misinforms the dispatcher
-          if (dbMgrDone) query.managerDone = true;
-          if (dbSenderDone) query.accountManagerDone = true;
-          if (dbStatusCompleted) query.status = 'Completed';
-          if (latestDbRow.manager_remark) query.managerRemark = latestDbRow.manager_remark;
-          if (latestDbRow.manager_remark_title) query.managerRemarkTitle = latestDbRow.manager_remark_title;
-
-          if (dbIsDone || latestDbRow.is_urgent === false) {
-            console.log(
-              `[SLAChecker] Urgent query ${normId} is completed/resolved in DB. Halting 10m reminders.`
-            );
-            query.managerDone = true;
-            query.lastUrgentReminderAtMs = PERMANENT_STOP_REMINDER_MS;
-            if (dbSenderDone || dbStatusCompleted) {
-              query.accountManagerDone = true;
-              query.status = 'Completed';
-            }
-            markUrgentQueryFinished(normId);
-            clearUrgentReminderLocally(normId);
-            if ((Number(latestDbRow.last_urgent_reminder_at_ms) || 0) < PERMANENT_STOP_REMINDER_MS) {
-              supabase
-                .from('queries')
-                .update({ last_urgent_reminder_at_ms: PERMANENT_STOP_REMINDER_MS })
-                .eq('query_id', normId)
-                .then(() => {});
-            }
-            continue;
+          markUrgentQueryFinished(normId);
+          clearUrgentReminderLocally(normId);
+          if ((Number(latestDbRow.last_urgent_reminder_at_ms) || 0) < PERMANENT_STOP_REMINDER_MS) {
+            supabase
+              .from('queries')
+              .update({ last_urgent_reminder_at_ms: PERMANENT_STOP_REMINDER_MS })
+              .eq('query_id', normId)
+              .then(() => {});
           }
+          continue;
+        }
 
-          // Check if another client or tab already sent a 10m reminder recently
-          const dbLastReminderMs = Number(latestDbRow.last_urgent_reminder_at_ms) || 0;
-          if (dbLastReminderMs > 0 && nowMs - dbLastReminderMs < URGENT_REMINDER_INTERVAL_MS) {
-            recordUrgentReminderLocally(normId, dbLastReminderMs);
-            continue;
-          }
+        // Check if another client or tab already sent a 10m reminder recently
+        const dbLastReminderMs = Number(latestDbRow.last_urgent_reminder_at_ms) || 0;
+        if (dbLastReminderMs > 0 && nowMs - dbLastReminderMs < URGENT_REMINDER_INTERVAL_MS) {
+          recordUrgentReminderLocally(normId, dbLastReminderMs);
+          continue;
         }
       } catch (err) {
         console.warn('[SLAChecker] Live DB state verification error:', err);
+        continue;
       }
 
       console.log(`[SLAChecker] 10m reminder due for urgent query ${normId}. Triggering alert...`);

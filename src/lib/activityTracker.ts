@@ -1,5 +1,5 @@
 import { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase, getCachedUsers } from './supabase';
+import { supabase, getCachedUsers, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase';
 import { formatDate, parseDateToMs } from './dateUtils';
 import {
   ActivityActionType,
@@ -323,16 +323,16 @@ export async function logUserActivity(payload: {
         })
         .then(
           ({ error }) => {
-            if (error && (error.code === 'PGRST205' || error.message?.includes('schema cache'))) {
+            if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
               markActivitiesTableMissing();
             }
           },
           () => {
-            markActivitiesTableMissing();
+            // Transient network error — do not permanently disable DB writes for this session
           }
         );
     } catch {
-      markActivitiesTableMissing();
+      // Transient error
     }
   }
 
@@ -422,35 +422,37 @@ export async function updateUserPresence(
         })
         .then(
           ({ error }) => {
-            if (error && (error.code === 'PGRST205' || error.message?.includes('schema cache'))) {
+            if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
               markPresenceTableMissing();
             }
           },
           () => {
-            markPresenceTableMissing();
+            // Transient network error — do not permanently disable presence sync
           }
         );
     } catch {
-      markPresenceTableMissing();
+      // Transient error
     }
   }
 }
 
 export async function setUserOffline(userId: string): Promise<void> {
+  const { formatted, epochMs } = formatCurrentTimestamp();
   const currentMap = readCachedPresences();
   if (currentMap[userId]) {
     currentMap[userId].isOnline = false;
-    currentMap[userId].lastSeenAtMs = Date.now();
+    currentMap[userId].lastSeenAt = formatted;
+    currentMap[userId].lastSeenAtMs = epochMs;
     writeCachedPresences(currentMap);
   }
 
-  const payload = { userId, isOnline: false, lastSeenAtMs: Date.now() };
+  const payload = { userId, isOnline: false, lastSeenAt: formatted, lastSeenAtMs: epochMs };
 
   // Current tab
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent('wm_presence_updated', {
-        detail: { userId, isOnline: false, lastSeenAtMs: Date.now() },
+        detail: currentMap[userId] || { userId, isOnline: false, lastSeenAtMs: epochMs },
       })
     );
   }
@@ -465,8 +467,53 @@ export async function setUserOffline(userId: string): Promise<void> {
     // Silent
   }
 
-  // Multi-device
+  // Multi-device broadcast
   safeBroadcast('user_presence_offline', payload);
+
+  // Persist offline state to Supabase DB so user_presence doesn't stay stuck is_online=true
+  if (!isPresenceTableMissing && userId) {
+    try {
+      await supabase
+        .from('user_presence')
+        .update({
+          is_online: false,
+          last_seen_at: formatted,
+          last_seen_at_ms: epochMs,
+        })
+        .eq('user_id', userId);
+    } catch {
+      // Non-blocking
+    }
+  }
+}
+
+/**
+ * Best-effort keepalive request for pagehide/tab close so closing a tab
+ * marks the user offline in Supabase without being cancelled by browser unload.
+ */
+export function setUserOfflineBeacon(userId: string): void {
+  if (!userId || !SUPABASE_URL || !SUPABASE_ANON_KEY || isPresenceTableMissing) return;
+  const { formatted, epochMs } = formatCurrentTimestamp();
+  try {
+    const url = `${SUPABASE_URL}/rest/v1/user_presence?user_id=eq.${encodeURIComponent(userId)}`;
+    fetch(url, {
+      method: 'PATCH',
+      keepalive: true,
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({
+        is_online: false,
+        last_seen_at: formatted,
+        last_seen_at_ms: epochMs,
+      }),
+    }).catch(() => {});
+  } catch {
+    // Ignore unload errors
+  }
 }
 
 export interface ActivityRow {
@@ -559,7 +606,15 @@ export async function fetchRecentActivitiesFromDb(
     }
   }
 
+  const activeUsers = getCachedUsers();
+  const activeUserIds = new Set(activeUsers.map((u) => u.id));
+
   const isStaleOrOrphanQueryActivity = (act: UserActivity): boolean => {
+    // Filter out activities belonging to removed/deleted users
+    if (activeUserIds.size > 0 && act.userId && !activeUserIds.has(act.userId)) {
+      return true;
+    }
+
     if (!act.targetId) return false;
     const normTarget = act.targetId.trim().toUpperCase();
 
@@ -577,14 +632,12 @@ export async function fetchRecentActivitiesFromDb(
     }
 
     if (act.category === 'appointment' || act.targetType === 'appointment' || normTarget.startsWith('APT-')) {
-      if (aptMap.size > 0) {
-        const aCreatedMs = aptMap.get(normTarget);
-        if (aCreatedMs === undefined) {
-          return true; // Orphan activity for a deleted appointment
-        }
-        if (aCreatedMs > 0 && act.createdAtMs > 0 && act.createdAtMs < aCreatedMs - 60000) {
-          return true; // Stale activity from an older deleted appointment with the same ID
-        }
+      const aCreatedMs = aptMap.get(normTarget);
+      if (aCreatedMs === undefined) {
+        return true; // Orphan activity for a deleted appointment (even when appointments list is empty)
+      }
+      if (aCreatedMs > 0 && act.createdAtMs > 0 && act.createdAtMs < aCreatedMs - 60000) {
+        return true; // Stale activity from an older deleted appointment with the same ID
       }
       return false;
     }
@@ -592,30 +645,38 @@ export async function fetchRecentActivitiesFromDb(
     return false;
   };
 
+  const nowMs = Date.now();
   const localLogged = readCachedActivities().filter((a) => !isStaleOrOrphanQueryActivity(a));
   const synthesized = synthesizeHistoricalActivities(existingQueries, existingAppointments);
 
-  // Attempt to check if DB table exists (optional)
+  // Fetch authoritative recent activities from DB
   if (!isActivitiesTableMissing) {
     try {
       const { data, error } = await supabase
         .from('user_activities')
         .select('*')
         .order('created_at_ms', { ascending: false })
-        .limit(40);
+        .limit(100);
 
       if (error) {
-        if (error.code === 'PGRST205' || error.message?.includes('schema cache')) {
+        if (error.code === 'PGRST205' || error.code === '42P01') {
           markActivitiesTableMissing();
         }
-      } else if (Array.isArray(data) && data.length > 0) {
+      } else if (Array.isArray(data)) {
         const dbActivities = data
           .map((row) => mapRowToActivity(row as ActivityRow))
           .filter((a) => !isStaleOrOrphanQueryActivity(a));
-        return mergeUniqueActivities(dbActivities, localLogged, synthesized);
+        // Only keep local-only activities created within the last 15s (still in-flight to DB)
+        // so deleted DB rows are never resurrected from stale localStorage cache
+        const recentInFlightLocal = localLogged.filter(
+          (a) => nowMs - (a.createdAtMs || 0) <= 15000
+        );
+        const fresh = mergeUniqueActivities(dbActivities, recentInFlightLocal, synthesized);
+        writeCachedActivities(fresh);
+        return fresh;
       }
     } catch {
-      markActivitiesTableMissing();
+      // Transient network error — fall back to local cache without latching missing flag
     }
   }
 
@@ -645,20 +706,25 @@ export async function fetchUserPresencesFromDb(): Promise<Record<string, UserPre
     try {
       const { data, error } = await supabase.from('user_presence').select('*');
       if (error) {
-        if (error.code === 'PGRST205' || error.message?.includes('schema cache')) {
+        if (error.code === 'PGRST205' || error.code === '42P01') {
           markPresenceTableMissing();
         }
-      } else if (!error && Array.isArray(data) && data.length > 0) {
-        const map: Record<string, UserPresence> = { ...cached };
+      } else if (Array.isArray(data)) {
+        // Replace cache with authoritative DB rows (filtered to active users) so deleted
+        // users or stale offline states never linger in localStorage
+        const activeUserIds = new Set(getCachedUsers().map((u) => u.id));
+        const map: Record<string, UserPresence> = {};
         data.forEach((row) => {
           const pres = mapRowToPresence(row as PresenceRow);
-          map[pres.userId] = pres;
+          if (activeUserIds.size === 0 || activeUserIds.has(pres.userId)) {
+            map[pres.userId] = pres;
+          }
         });
         writeCachedPresences(map);
         return map;
       }
     } catch {
-      markPresenceTableMissing();
+      // Transient network error — keep cached without latching missing flag
     }
   }
   return cached;
@@ -676,13 +742,17 @@ export function synthesizeHistoricalActivities(
   const list: UserActivity[] = [];
 
   // 1. Queries
+  const userRoleById = new Map(getCachedUsers().map((u) => [u.id, u.role]));
   for (const q of queries) {
+    const senderRole = userRoleById.get(q.accountManagerId) || 'account_manager';
+    const receiverRole = userRoleById.get(q.managerId) || 'manager';
+
     list.push({
       id: `syn-q-create-${q.queryId}`,
       userId: q.accountManagerId,
       userName: q.accountManagerName,
       userEmail: q.accountManagerEmail,
-      userRole: 'account_manager',
+      userRole: senderRole,
       actionType: 'QUERY_CREATED',
       category: 'query',
       actionTitle: `Submitted Query ${q.queryId}`,
@@ -700,7 +770,7 @@ export function synthesizeHistoricalActivities(
         userId: q.managerId,
         userName: q.managerName,
         userEmail: q.managerEmail,
-        userRole: 'manager',
+        userRole: receiverRole,
         actionType: 'QUERY_MANAGER_DONE',
         category: 'query',
         actionTitle: `Marked Query ${q.queryId} Done`,
@@ -719,7 +789,7 @@ export function synthesizeHistoricalActivities(
         userId: q.accountManagerId,
         userName: q.accountManagerName,
         userEmail: q.accountManagerEmail,
-        userRole: 'account_manager',
+        userRole: senderRole,
         actionType: 'QUERY_COMPLETED',
         category: 'query',
         actionTitle: `Closed Query ${q.queryId}`,
@@ -738,7 +808,7 @@ export function synthesizeHistoricalActivities(
         userId: q.managerId,
         userName: q.managerName,
         userEmail: q.managerEmail,
-        userRole: 'manager',
+        userRole: receiverRole,
         actionType: 'QUERY_EXTENSION_REQUESTED',
         category: 'query',
         actionTitle: `Requested Extension for ${q.queryId}`,
