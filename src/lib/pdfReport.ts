@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 import wmdLogoUrl from '../assets/wmd-logo.jpg';
 import {
+  belongsToManager,
   isAdminOrSuperadmin,
   isQueryDelayed,
   isQueryDone,
@@ -177,7 +178,7 @@ export async function generateWeeklyManagerReportPdf({
 }> {
   const onlyManagers = managers.filter((u) => !isAdminOrSuperadmin(u));
 
-  const { stats, teamAverageKpi, teamAverageRating } = calculateAllManagersKpi(
+  const { stats, teamAverageRating } = calculateAllManagersKpi(
     queries,
     onlyManagers,
     {
@@ -223,8 +224,9 @@ export async function generateWeeklyManagerReportPdf({
     };
   });
 
-  // Aggregate manager-scoped totals
+  // Aggregate KPI-eligible totals
   const totalAssigned = profiles.reduce((s, p) => s + p.stats.totalAssigned, 0);
+  const totalRated = profiles.reduce((s, p) => s + p.stats.totalRated, 0);
   const totalCompleted = profiles.reduce((s, p) => s + p.stats.completedCount, 0);
   const totalOnTime = profiles.reduce((s, p) => s + p.stats.onTimeCount, 0);
   const totalLate = profiles.reduce((s, p) => s + p.stats.lateCount, 0);
@@ -263,25 +265,20 @@ export async function generateWeeklyManagerReportPdf({
   const teamAvgSystem = avgOf((p) => p.avgSystemRating);
   const teamAvgSender = avgOf((p) => p.avgSenderRating);
 
-  // Extension summary across manager queries in window
-  const managerQueryList = filterQueriesByWindow(queries, timeWindow, nowMs).filter((q) =>
-    onlyManagers.some(
-      (m) =>
-        (q.managerId && q.managerId.toLowerCase() === m.id.toLowerCase()) ||
-        (q.managerEmail && q.managerEmail.toLowerCase() === m.email.toLowerCase()) ||
-        (q.managerName && q.managerName.toLowerCase() === m.name.toLowerCase())
-    )
+  // Extension & open overdue summary across KPI-eligible queries in window (using belongsToManager for exact parity with kpi.ts)
+  const memberQueryList = filterQueriesByWindow(queries, timeWindow, nowMs).filter((q) =>
+    onlyManagers.some((m) => belongsToManager(q, m))
   );
-  const extRequested = managerQueryList.filter(
+  const extRequested = memberQueryList.filter(
     (q) => q.extensionStatus && q.extensionStatus !== 'NONE'
   ).length;
-  const extApproved = managerQueryList.filter(
+  const extApproved = memberQueryList.filter(
     (q) => q.extensionStatus === 'APPROVED'
   ).length;
-  const extPending = managerQueryList.filter(
+  const extPending = memberQueryList.filter(
     (q) => q.extensionStatus === 'PENDING'
   ).length;
-  const activeOverdueCount = managerQueryList.filter(
+  const activeOverdueCount = memberQueryList.filter(
     (q) => isQueryDelayed(q, nowMs) && !isQueryDone(q)
   ).length;
 
@@ -355,7 +352,7 @@ export async function generateWeeklyManagerReportPdf({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(7.5);
     doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
-    doc.text('QUERY PORTAL MANAGER PERFORMANCE REPORT', marginX, 7.8);
+    doc.text('QUERY PORTAL KPI REPORT', marginX, 7.8);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.6);
@@ -503,7 +500,7 @@ export async function generateWeeklyManagerReportPdf({
   doc.setFontSize(13.5);
   doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
   doc.text(
-    fitTextToWidth(doc, 'MANAGER KPI PERFORMANCE REPORT', headerTextMaxW),
+    fitTextToWidth(doc, 'KPI PERFORMANCE REPORT', headerTextMaxW),
     marginX,
     curY + 3.5
   );
@@ -540,35 +537,23 @@ export async function generateWeeklyManagerReportPdf({
   doc.line(marginX, curY, marginX + contentWidth, curY);
   curY += 4.2;
 
-  // TEAM SUMMARY (4 Pastel Cards)
+  // OVERVIEW (3 Compact Executive Cards — excludes Team Overall KPI)
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.2);
   doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
   doc.text(
-    `TEAM OVERVIEW (${onlyManagers.length} MEMBERS)`,
+    `OVERVIEW (${onlyManagers.length} MEMBERS)`,
     marginX,
     curY + 2.0
   );
-  curY += 4.5;
+  curY += 4.4;
 
-  const cardGap = 2.8;
-  const cardW = (contentWidth - cardGap * 3) / 4;
-  const cardH = 18.6;
+  const cardGap = 3.2;
+  const cardW = (contentWidth - cardGap * 2) / 3;
+  const cardH = 18.2;
 
   drawSummaryCard(
     marginX,
-    curY,
-    cardW,
-    cardH,
-    'Team Overall KPI',
-    `${teamAverageKpi}%`,
-    `Turnaround: ${teamTurnaroundKpi}% avg`,
-    teamAverageKpi >= 85 ? GREEN : teamAverageKpi >= 70 ? AMBER : RED,
-    [241, 245, 255]
-  );
-
-  drawSummaryCard(
-    marginX + (cardW + cardGap),
     curY,
     cardW,
     cardH,
@@ -580,7 +565,7 @@ export async function generateWeeklyManagerReportPdf({
   );
 
   drawSummaryCard(
-    marginX + (cardW + cardGap) * 2,
+    marginX + (cardW + cardGap),
     curY,
     cardW,
     cardH,
@@ -592,11 +577,11 @@ export async function generateWeeklyManagerReportPdf({
   );
 
   drawSummaryCard(
-    marginX + (cardW + cardGap) * 3,
+    marginX + (cardW + cardGap) * 2,
     curY,
     cardW,
     cardH,
-    'Avg Manager Rating',
+    'Avg Rating',
     teamAverageRating !== null ? `${teamAverageRating.toFixed(1)} / 10` : '-',
     `Avg speed: ${fmtHours(teamAvgSpeed)}`,
     TEAL,
@@ -661,21 +646,21 @@ export async function generateWeeklyManagerReportPdf({
   curY += stripH + 5.5;
 
   // =========================================================================
-  // SECTION 1: MANAGERS KPI SUMMARY TABLE
+  // SECTION 1: KPI SUMMARY TABLE
   // =========================================================================
   drawSectionPillHeader(
     curY,
-    '1. Team KPI Summary',
-    `${onlyManagers.length} Members · Ranked by Overall KPI`,
+    '1. KPI Summary',
+    `${onlyManagers.length} Members · By Overall KPI`,
     NAVY
   );
-  curY += 8.6;
+  curY += 8.4;
 
   // Column widths sum to exact 184mm (contentWidth)
   const kpiHead = [
     [
       '#',
-      'Manager',
+      'Name',
       'Done / Total',
       'On-Time',
       'Late',
@@ -712,7 +697,7 @@ export async function generateWeeklyManagerReportPdf({
 
   kpiBody.push([
     '-',
-    'Team Total / Avg',
+    'Total / Avg',
     `${totalCompleted} / ${totalAssigned}`,
     String(totalOnTime),
     String(totalLate),
@@ -721,7 +706,7 @@ export async function generateWeeklyManagerReportPdf({
     fmtHours(teamAvgSpeed),
     `${teamTurnaroundKpi}%`,
     fmtRating(teamAverageRating),
-    `${teamAverageKpi}%`,
+    '-',
     '',
   ]);
 
@@ -740,7 +725,7 @@ export async function generateWeeklyManagerReportPdf({
     styles: {
       font: 'helvetica',
       fontSize: 6.4,
-      cellPadding: { top: 2.0, bottom: 2.0, left: 1.4, right: 1.4 },
+      cellPadding: { top: 1.8, bottom: 1.8, left: 1.4, right: 1.4 },
       textColor: TEXT_DARK,
       lineColor: BORDER,
       lineWidth: 0.2,
@@ -833,26 +818,35 @@ export async function generateWeeklyManagerReportPdf({
   curY += 5.0;
 
   // =========================================================================
-  // SECTION 2: MANAGERS RATINGS BREAKDOWN (ADMIN 50% · SYSTEM 30% · SENDER 20%)
+  // SECTION 2: RATINGS BREAKDOWN (ADMIN 50% · SYSTEM 30% · SENDER 20%)
   // =========================================================================
-  // Check exact space needed for header + table rows so it never clips or splits awkwardly
-  const estimatedRatingTableH = 8.6 + (ratingBodyLength(profiles.length) + 1) * 6.5;
-  curY = ensurePageSpace(curY, Math.min(estimatedRatingTableH, 60));
+  // Keep Ratings Breakdown together cleanly on a fresh page if it won't fit below Section 1
+  const estimatedRatingTableH = 8.4 + (ratingBodyLength(profiles.length) + 1) * 6.0;
+  if (
+    curY > runningHeaderTopMargin + 20 &&
+    curY + estimatedRatingTableH > footerSafeBottom
+  ) {
+    doc.addPage();
+    drawRunningHeader();
+    curY = runningHeaderTopMargin;
+  } else {
+    curY = ensurePageSpace(curY, Math.min(estimatedRatingTableH, 60));
+  }
 
   drawSectionPillHeader(
     curY,
-    '2. Managers Ratings Breakdown',
+    '2. Ratings Breakdown',
     'Admin 50% · System 30% · Sender 20%',
     TEAL
   );
-  curY += 8.6;
+  curY += 8.4;
 
   // Column widths sum to exact 184mm (contentWidth)
   const ratingHead = [
     [
       '#',
-      'Manager',
-      'Rated Queries',
+      'Name',
+      'Rated',
       'Admin (50%)',
       'System (30%)',
       'Sender (20%)',
@@ -882,8 +876,8 @@ export async function generateWeeklyManagerReportPdf({
 
   ratingBody.push([
     '-',
-    'Team Average',
-    String(totalAssigned),
+    'Total / Avg',
+    String(totalRated),
     fmtRating(teamAvgAdmin),
     fmtRating(teamAvgSystem),
     fmtRating(teamAvgSender),
@@ -909,7 +903,7 @@ export async function generateWeeklyManagerReportPdf({
     styles: {
       font: 'helvetica',
       fontSize: 6.4,
-      cellPadding: { top: 2.0, bottom: 2.0, left: 1.5, right: 1.5 },
+      cellPadding: { top: 1.8, bottom: 1.8, left: 1.5, right: 1.5 },
       textColor: TEXT_DARK,
       lineColor: BORDER,
       lineWidth: 0.2,
@@ -970,8 +964,8 @@ export async function generateWeeklyManagerReportPdf({
   curY = runningHeaderTopMargin;
   drawSectionPillHeader(
     curY,
-    '3. Individual Team KPI Scorecards',
-    'Excl. Admins · Sorted by Rank',
+    '3. Individual KPI Scorecards',
+    'Excl. Admins · By Rank',
     NAVY
   );
   curY += 9.4;
@@ -1210,14 +1204,14 @@ export async function generateWeeklyManagerReportPdf({
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(6.3);
     doc.setTextColor(TEXT_MUTED[0], TEXT_MUTED[1], TEXT_MUTED[2]);
-    const footerLeft = `Query Portal Manager Performance Report  •  ${periodDisplay}  •  Generated by ${adminUser.name || 'Admin'}`;
+    const footerLeft = `Query Portal KPI Report  •  ${periodDisplay}  •  Generated by ${adminUser.name || 'Admin'}`;
     doc.text(fitTextToWidth(doc, footerLeft, contentWidth - 25), marginX, pageHeight - 6.2);
     doc.text(`Page ${i} of ${totalPages}`, marginX + contentWidth, pageHeight - 6.2, {
       align: 'right',
     });
   }
 
-  const filename = `Query_Portal_Manager_Performance_Report_${pCfg.slug}_${formattedNow}.pdf`;
+  const filename = `Query_Portal_KPI_Report_${pCfg.slug}_${formattedNow}.pdf`;
   doc.save(filename);
 
   return {

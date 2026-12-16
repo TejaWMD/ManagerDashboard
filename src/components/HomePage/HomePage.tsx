@@ -174,8 +174,10 @@ export const HomePage: React.FC<HomePageProps> = ({
   }, [reportTimeWindow, nowMs]);
 
   const scopedReportQueriesCount = useMemo(() => {
-    return filterQueriesByWindow(queries, reportTimeWindow, nowMs).length;
-  }, [queries, reportTimeWindow, nowMs]);
+    return filterQueriesByWindow(queries, reportTimeWindow, nowMs).filter((q) =>
+      kpiEligibleUsers.some((m) => belongsToManager(q, m))
+    ).length;
+  }, [queries, reportTimeWindow, nowMs, kpiEligibleUsers]);
 
   const handleDownloadPdfReport = async (selectedWindow: KpiTimeWindow = reportTimeWindow) => {
     try {
@@ -189,7 +191,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       });
       setShowReportModal(false);
     } catch (err) {
-      console.error('Failed to generate manager KPI PDF report:', err);
+      console.error('Failed to generate KPI PDF report:', err);
     } finally {
       setTimeout(() => {
         setIsGeneratingPdf(false);
